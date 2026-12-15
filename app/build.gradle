@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+// Подпись релиза берётся из переменных окружения (их задаёт GitHub Actions из Secrets).
+// Если ключа нет — собирается тестовый APK, подписанный debug-ключом (для Google Play не годится).
+def ksFile = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace 'com.gravitytower.game'
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.gravitytower.game"
+        minSdk 24
+        targetSdk 36
+        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName "1.1"
+    }
+    signingConfigs {
+        release {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+    bundle { language { enableSplit = false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
