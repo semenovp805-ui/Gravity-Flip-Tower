@@ -1,0 +1,39 @@
+name: Компьютер (Windows и Linux)
+on:
+  push:
+    branches: [main, master]
+    paths: ['desktop/**', 'app/src/main/assets/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: desktop, cancel-in-progress: true }
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, script: "dist:win",   name: GravityTower-Windows, file: "desktop/dist/GravityTower-Windows.exe" }
+          - { os: ubuntu-latest,  script: "dist:linux", name: GravityTower-Linux,   file: "desktop/dist/GravityTower-Linux.AppImage" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Copy game into desktop wrapper
+        shell: bash
+        run: cp -r app/src/main/assets desktop/game
+      - name: Build
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm install
+          npm run ${{ matrix.script }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: "${{ matrix.file }}" }
+      - name: Publish to release "latest"
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Gravity Flip Tower" \
+            --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage."
+          gh release upload latest "${{ matrix.file }}" --clobber

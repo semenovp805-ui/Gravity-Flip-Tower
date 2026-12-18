@@ -150,60 +150,60 @@ const SKINS = [
   { name:'Туман',  r:0, c:{ O:'#9aa3b5', D:'#667087', W:'#e8ecf5', K:'#111111', P:'#ff8fb0' } },
   { name:'Бурый',  r:0, c:{ O:'#a8703a', D:'#6e4520', W:'#f0d9b5', K:'#111111', P:'#e88aa0' } },
   // ---- РЕДКИЕ ----
-  { name:'Неон',    r:1, c:{ O:'#27f5c8', D:'#16a58a', W:'#d8fff6', K:'#ff2bd6', P:'#ff2bd6' }, fx:{ rate:.07, cols:['#27f5c8','#ffffff'], vy:0, life:.4, size:1 } },
-  { name:'Баблгам', r:1, c:{ O:'#ff8fd0', D:'#d04f9a', W:'#ffe0f2', K:'#3b0a2e', P:'#ffffff' } },
-  { name:'Океан',   r:1, c:{ O:'#3b8bff', D:'#1d4fb0', W:'#d0e6ff', K:'#ffffff', P:'#ffd23f' } },
-  { name:'Закат',   r:1, c:{ O:'#ff7a59', D:'#a8387a', W:'#ffe3a0', K:'#2b0f3a', P:'#ffd23f' } },
+  { name:'Неон',    r:1, c:{ O:'#27f5c8', D:'#16a58a', W:'#d8fff6', K:'#ff2bd6', P:'#ff2bd6' }, fx:{ rate:.07, cols:['#27f5c8','#ffffff'], vy:0, life:.4, size:1 }, glow:'#27f5c8', trail:true },
+  { name:'Баблгам', r:1, c:{ O:'#ff8fd0', D:'#d04f9a', W:'#ffe0f2', K:'#3b0a2e', P:'#ffffff' }, fx:{ rate:.12, cols:['#ffe0f2','#ffffff'], vy:-22, life:.9, size:1, spread:10 } },
+  { name:'Океан',   r:1, c:{ O:'#3b8bff', D:'#1d4fb0', W:'#d0e6ff', K:'#ffffff', P:'#ffd23f' }, fx:{ rate:.11, cols:['#d0e6ff','#ffffff'], vy:-24, life:.9, size:1, spread:10 } },
+  { name:'Закат',   r:1, c:{ O:'#ff7a59', D:'#a8387a', W:'#ffe3a0', K:'#2b0f3a', P:'#ffd23f' }, shine:'#ffe3a0' },
   { name:'Мята',    r:1, c:{ O:'#8ff0c0', D:'#3fae82', W:'#f0fff8', K:'#0b3a2a', P:'#ff9aa8' } },
   // ---- ЭПИЧЕСКИЕ ----
   { name:'Новогодний', r:2, c:{ O:'#e8eef8', D:'#a9b8d0', W:'#ffffff', K:'#111111', P:'#ff8fa0', R:'#d12b2b', H:'#ffffff' },
     ov: ov({ 0:'......RRRH..', 1:'......HHHH..' }),
-    fx:{ rate:.08, cols:['#ffffff','#cfefff'], vy:28, life:.8, size:1 } },
+    fx:{ rate:.08, cols:['#ffffff','#cfefff'], vy:28, life:.8, size:1 }, twinkle:{ n:3, cols:['#ffffff','#cfefff'] } },
   { name:'Костяной',   r:2, c:{ O:'#ece7d6', D:'#b8b09a', W:'#fffdf2', K:'#2b2b33', P:'#2b2b33', X:'#2b2b33' },
     ov: ov({ 3:'.......X.X..', 6:'...XXXXX....', 8:'...XXXXX....' }) },
   { name:'Вампир',     r:2, c:{ O:'#d9d2e6', D:'#7c6a9c', W:'#ffffff', K:'#ff2b4a', P:'#8b0a2b' },
-    ov: ov({ 3:'.......W.W..' }) },
+    ov: ov({ 3:'.......W.W..' }), glow:'#8b0a2b' },
   { name:'Космонавт',  r:2, c:{ O:'#e6ecf5', D:'#9aa6bd', W:'#ffffff', K:'#1b2a4a', P:'#9aa6bd', V:'#6fd0ff' },
-    ov: ov({ 1:'......VVVV..', 2:'......VKVKV.', 3:'......VVPVV.' }) },
+    ov: ov({ 1:'......VVVV..', 2:'......VKVKV.', 3:'......VVPVV.' }), shine:'#bfefff' },
   // ---- МИФИЧЕСКИЕ ----
   { name:'Огненный', r:3, c:{ O:'#ff6a1a', D:'#b8260a', W:'#ffd23f', K:'#ffffff', P:'#ffe14d', F:'#ff4d00', Y:'#ffd23f' },
     ov: ov({ 0:'......FYFY..', 2:'Y...........', 3:'FF.Y.F......', 4:'FY..........' }),
-    fx:{ rate:.03, cols:['#ff4d00','#ff9a1a','#ffd23f'], vy:-45, life:.45, size:2 } },
+    fx:{ rate:.03, cols:['#ff4d00','#ff9a1a','#ffd23f'], vy:-45, life:.45, size:2 }, glow:'#ff6a1a', ov2: ov({ 0:'......YFYF..', 2:'F...........', 3:'YF.F.Y......', 4:'YF..........' }) },
   { name:'Ледяной',  r:3, c:{ O:'#a8ecff', D:'#4aa8d6', W:'#ffffff', K:'#0b3b66', P:'#ffffff' },
     ov: ov({ 0:'......W..W..', 3:'.W.W.W......' }),
-    fx:{ rate:.06, cols:['#ffffff','#bff3ff'], vy:20, life:.7, size:1 } },
+    fx:{ rate:.06, cols:['#ffffff','#bff3ff'], vy:20, life:.7, size:1 }, shine:'#ffffff', twinkle:{ n:3, cols:['#ffffff'] } },
   { name:'Призрак',  r:3, alpha:.72, c:{ O:'#f4f4ff', D:'#d6d6f0', W:'#ffffff', K:'#2b2b4a', P:'#d6d6f0' },
-    fx:{ rate:.09, cols:['#ffffff','#d6d6f0'], vy:-18, life:.7, size:2 } },
+    fx:{ rate:.09, cols:['#ffffff','#d6d6f0'], vy:-18, life:.7, size:2 }, glow:'#ffffff', trail:true },
   // ---- ЛЕГЕНДАРНЫЕ ----
   { name:'Золотой',  r:4, c:{ O:'#ffd23f', D:'#c99a12', W:'#fff6c8', K:'#3b2a00', P:'#ff8a5b', C:'#fff27a', J:'#ff3b6e' },
     ov: ov({ 0:'......CJCJ..', 1:'......CCCC..' }),
-    fx:{ rate:.05, cols:['#fff27a','#ffffff','#ffd23f'], vy:0, life:.5, size:1, spread:9 } },
+    fx:{ rate:.05, cols:['#fff27a','#ffffff','#ffd23f'], vy:0, life:.5, size:1, spread:9 }, shine:'#ffffff', twinkle:{ n:3, cols:['#ffffff','#fff27a'] } },
   { name:'Радужный', r:4, cycle:true, c:{},
-    fx:{ rate:.025, rainbow:true, vy:0, life:.55, size:2 } },
+    fx:{ rate:.025, rainbow:true, vy:0, life:.55, size:2 }, glow:'rainbow', trail:true },
   { name:'Галактика',r:4, c:{ O:'#2a1b6b', D:'#150d3a', W:'#5b43d6', K:'#ffe14d', P:'#ff6fe0', S:'#ffffff' },
     ov: ov({ 5:'...S....S...', 6:'.....S......', 7:'..S......S..' }),
-    fx:{ rate:.05, cols:['#ffffff','#ff6fe0','#5b43d6'], vy:0, life:.6, size:1, spread:9 } },
+    fx:{ rate:.05, cols:['#ffffff','#ff6fe0','#5b43d6'], vy:0, life:.6, size:1, spread:9 }, twinkle:{ n:6, cols:['#ffffff','#ff6fe0','#ffe14d'] }, trail:true },
   // ---- НОВЫЕ ----
   { name:'Тигр',     r:1, c:{ O:'#ffb347', D:'#4a2a0a', W:'#fff3e0', K:'#111111', P:'#ff8fa0' },
     ov: ov({ 1:'......D..D..', 4:'..D.D.D.....', 5:'..D..D..D...', 6:'...D..D.D...' }) },
   { name:'Лесной',   r:1, c:{ O:'#7fd96a', D:'#3a8a3a', W:'#eaffd8', K:'#111111', P:'#ff8fa0', L:'#2fa84f' },
-    ov: ov({ 0:'......LL.L..', 1:'.......L....' }) },
+    ov: ov({ 0:'......LL.L..', 1:'.......L....' }), fx:{ rate:.12, cols:['#7fd96a','#2fa84f','#c9f09a'], vy:22, life:.9, size:1, spread:10 } },
   { name:'Пират',    r:2, c:{ O:'#d8b48a', D:'#8a6238', W:'#fff3e0', K:'#111111', P:'#ff8fa0', R:'#d12b2b', X:'#111111' },
     ov: ov({ 0:'......RRRR..', 1:'.....RRRRRR.', 2:'.......X.X..' }) },
   { name:'Ниндзя',   r:2, c:{ O:'#2b2b3a', D:'#14141e', W:'#4a4a60', K:'#ffffff', P:'#2b2b3a', R:'#e0283a' },
-    ov: ov({ 1:'......RRRR..', 2:'.....R......' }) },
+    ov: ov({ 1:'......RRRR..', 2:'.....R......' }), trail:true },
   { name:'Снеговик', r:2, c:{ O:'#f4fbff', D:'#bcd4e6', W:'#ffffff', K:'#111111', P:'#ff7a1a', R:'#d12b2b', N:'#ff7a1a' },
     ov: ov({ 3:'........NN..', 4:'......RRRR..', 5:'.....RR.....', 0:'......DDD...' }),
     fx:{ rate:.07, cols:['#ffffff','#cfefff'], vy:24, life:.8, size:1 } },
   { name:'Лавовый',  r:3, c:{ O:'#ff4a1a', D:'#6a0e00', W:'#ffb02e', K:'#ffe14d', P:'#ffe14d', Y:'#ffd23f' },
     ov: ov({ 4:'.Y..Y.......', 5:'...Y..Y.Y...', 7:'..Y..Y......' }),
-    fx:{ rate:.04, cols:['#ff4d00','#ffb02e','#ffe14d'], vy:-38, life:.5, size:2 } },
+    fx:{ rate:.04, cols:['#ff4d00','#ffb02e','#ffe14d'], vy:-38, life:.5, size:2 }, glow:'#ff4a1a', ov2: ov({ 4:'.Y..Y.......', 5:'.Y..Y..Y....', 7:'...Y..Y.....' }) },
   { name:'Кристалл', r:4, c:{ O:'#7ef0ff', D:'#35a8d6', W:'#ffffff', K:'#0b3b66', P:'#ffffff', C:'#d8fbff' },
     ov: ov({ 0:'......CWC...', 4:'..C.W.C.....', 6:'...W..C.W...' }),
-    fx:{ rate:.04, cols:['#ffffff','#7ef0ff','#d8fbff'], vy:0, life:.55, size:1, spread:10 } },
+    fx:{ rate:.04, cols:['#ffffff','#7ef0ff','#d8fbff'], vy:0, life:.55, size:1, spread:10 }, glow:'#7ef0ff', shine:'#ffffff', twinkle:{ n:3, cols:['#ffffff','#d8fbff'] } },
   { name:'Дракон',   r:4, c:{ O:'#3fd16a', D:'#1a7a3a', W:'#d8ffb0', K:'#ffd23f', P:'#ff6a1a', Y:'#ffd23f', H:'#ffffff' },
     ov: ov({ 0:'......Y..Y..', 3:'.......H.H..', 4:'.Y.Y.Y......', 5:'..Y.Y.Y.....' }),
-    fx:{ rate:.05, cols:['#ff6a1a','#ffd23f','#3fd16a'], vy:-25, life:.4, size:1 } }
+    fx:{ rate:.05, cols:['#ff6a1a','#ffd23f','#3fd16a'], vy:-25, life:.4, size:1 }, glow:'#3fd16a', ov2: ov({ 0:'......Y..Y..', 3:'.......H.H..', 4:'..Y.Y.Y.....', 5:'.Y.Y.Y......' }) }
 ];
 // порядок по редкости (стабильная сортировка); старые сохранения переносятся по именам
 const OLD_SKIN_NAMES = SKINS.map(x => x.name);
@@ -217,8 +217,9 @@ function huePal(i) {
 
 const spriteCache = {};
 /** Спрайт скина (кадр бега 0/1, оттенок для радужного) */
-function getSprite(si, frame, hue) {
-  const key = si + '_' + frame + '_' + hue;
+function getSprite(si, frame, hue, v) {
+  v = v || 0;
+  const key = si + '_' + frame + '_' + hue + '_' + v;
   if (spriteCache[key]) return spriteCache[key];
   const sk = SKINS[si];
   const rows = CAT_BODY.concat(CAT_LEGS[frame] || CAT_LEGS_A);
@@ -228,12 +229,51 @@ function getSprite(si, frame, hue) {
   for (let y = 0; y < 12; y++) {
     for (let x = 0; x < 12; x++) {
       let ch = rows[y][x];
-      const o = sk.ov ? sk.ov[y][x] : '.';
+      const ovr = (v && sk.ov2) ? sk.ov2 : sk.ov;
+      const o = ovr ? ovr[y][x] : '.';
       if (o !== '.') ch = o;
       if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); }
     }
   }
   spriteCache[key] = c;
+  return c;
+}
+
+
+/* ---- Анимированные эффекты скинов: блик, мерцание, мигающее пламя ---- */
+const fxCache = {};
+function skinSprite(si, frame, hue) {
+  const sk = SKINS[si];
+  const v = sk.ov2 && Math.floor(tick * 7) % 2 ? 1 : 0;           // второй кадр пламени/шипов
+  const base = getSprite(si, frame, hue, v);
+  if (!sk.shine && !sk.twinkle) return base;
+  const step = Math.floor(tick * 10);
+  const sh = sk.shine ? step % 30 : 0, tw = sk.twinkle ? step % 12 : 0;
+  const key = si + '_' + frame + '_' + hue + '_' + v + '_' + sh + '_' + tw;
+  if (fxCache[key]) return fxCache[key];
+  const c = document.createElement('canvas'); c.width = 12; c.height = 12;
+  const g = c.getContext('2d');
+  g.drawImage(base, 0, 0);
+  g.globalCompositeOperation = 'source-atop';              // рисуем только по пикселям кота
+  if (sk.shine) {
+    const centre = sh * 0.9 - 4;                           // диагональная полоска света пробегает по коту
+    g.fillStyle = sk.shine;
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+      const d = Math.abs(x + y - centre);
+      if (d < 1) { g.globalAlpha = 0.75; g.fillRect(x, y, 1, 1); }
+      else if (d < 2) { g.globalAlpha = 0.28; g.fillRect(x, y, 1, 1); }
+    }
+  }
+  if (sk.twinkle) {
+    g.globalAlpha = 1;
+    for (let i = 0; i < sk.twinkle.n; i++) {
+      if ((step + i * 5) % 6 >= 2) continue;
+      const h = (tw * 31 + i * 17 + si * 7) % 144;
+      g.fillStyle = sk.twinkle.cols[i % sk.twinkle.cols.length];
+      g.fillRect(h % 12, Math.floor(h / 12), 1, 1);
+    }
+  }
+  fxCache[key] = c;
   return c;
 }
 
@@ -1938,19 +1978,36 @@ function drawLava() {
   ctx.fillStyle = lg; ctx.fillRect(0, top, W, Math.min(H - top, 90));
 }
 
-function drawPlayer() {
-  const p = player;
-  if (!p.alive) return;
-  if (p.inv > 0 && Math.floor(tick * 14) % 2) return;
-  const frame = p.onGround ? [0, 2, 1, 2][Math.floor(p.anim) % 4] : (p.wall ? 1 : (p.vy * p.g < 0 ? 3 : 4));
+const trailHist = []; let trailAt = 0;
+function drawPlayerAt(p, frame, alpha) {
   const x = Math.round(p.x) - 1, y = sy(p.g === 1 ? p.y - 2 : p.y);
-  // мягкая тень-свечение под котом
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, y + (p.g === 1 ? 12 : -1), 10, 1);
   const ax = x + 6, ay = p.g === 1 ? y + 12 : y;
   ctx.save();
+  if (alpha < 1) ctx.globalAlpha = alpha;
   ctx.translate(ax, ay); ctx.scale(p.sqx || 1, p.sqy || 1);
   drawCat(-6, p.g === 1 ? -12 : 0, S.skin, 1, p.face < 0, p.g === -1, frame);
   ctx.restore();
+}
+function drawPlayer() {
+  const p = player;
+  if (!p.alive) return;
+  const sk = SKINS[S.skin];
+  const frame = p.onGround ? [0, 2, 1, 2][Math.floor(p.anim) % 4] : (p.wall ? 1 : (p.vy * p.g < 0 ? 3 : 4));
+  // шлейф из полупрозрачных копий — у скинов с trail и только в движении
+  const now = performance.now();
+  if (sk.trail && now - trailAt > 45) {
+    trailAt = now;
+    trailHist.push({ x: p.x, y: p.y, g: p.g, face: p.face, sqx: p.sqx, sqy: p.sqy, frame });
+    if (trailHist.length > 5) trailHist.shift();
+  } else if (!sk.trail && trailHist.length) trailHist.length = 0;
+  if (sk.trail && (Math.abs(p.vx) > 40 || Math.abs(p.vy) > 90)) {
+    for (let i = 0; i < trailHist.length - 1; i++) drawPlayerAt(trailHist[i], trailHist[i].frame, 0.08 + 0.07 * i);
+  }
+  if (p.inv > 0 && Math.floor(tick * 14) % 2) return;
+  const x = Math.round(p.x) - 1, y = sy(p.g === 1 ? p.y - 2 : p.y);
+  // мягкая тень под котом
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, y + (p.g === 1 ? 12 : -1), 10, 1);
+  drawPlayerAt(p, frame, 1);
   if (p.flipT > 0) {                                       // аура переворота
     ctx.fillStyle = 'rgba(193,91,255,0.25)';
     ctx.fillRect(x - 2, y - 2, 16, 1); ctx.fillRect(x - 2, y + 13, 16, 1);
@@ -1961,9 +2018,13 @@ function drawPlayer() {
 function drawCat(x, y, si, scale, fx, fy, frame) {
   const sk = SKINS[si];
   const hue = sk.cycle ? Math.floor(performance.now() / 140) % HUES : 0;
-  const img = getSprite(si, frame | 0, hue);
+  const img = skinSprite(si, frame | 0, hue);
   const w = 12 * scale, k = scale;
   ctx.save();
+  if (sk.glow) {                                           // пульсирующее свечение
+    ctx.shadowColor = sk.glow === 'rainbow' ? hsl((tick * 240) % 360, 100, 60) : sk.glow;
+    ctx.shadowBlur = (1.1 + 0.7 * Math.sin(tick * 3 + si)) * Math.abs(ctx.getTransform().a) * Math.min(k, 3);
+  }
   if (sk.alpha) ctx.globalAlpha *= sk.alpha - 0.08 * Math.sin(tick * 4);
   ctx.translate(x + (fx ? w : 0), y + (fy ? w : 0));
   ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
@@ -2519,6 +2580,14 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 startRun(); state = 'menu'; unlockScreen(); S.runs = Math.max(0, S.runs - 1); save();
 requestAnimationFrame(frame);
+
+// кнопка «Назад» (Android): true — игра сама обработала нажатие
+window.__gftBack = () => {
+  if (state === 'play') { act('pause'); return true; }
+  if (state === 'paused') { act('resume'); return true; }
+  if (state === 'dead' || state === 'skins' || state === 'shop' || state === 'settings' || state === 'install') { act('back'); return true; }
+  return false;                       // в главном меню — пусть приложение свернётся
+};
 
 // для автотестов
 window.__gft = {

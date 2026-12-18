@@ -8,8 +8,10 @@ import android.os.Vibrator;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView web;
@@ -37,9 +39,17 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowContentAccess(false);
+        s.setAllowFileAccess(false);                 // assets всё равно доступны
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
         s.setUserAgentString(s.getUserAgentString() + " GravityFlipApp");
+        // если системный WebView упал (нехватка памяти) — перезапускаем экран, а не вылетаем
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                recreate();
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
@@ -55,5 +65,15 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override public void onBackPressed() { web.evaluateJavascript("1", null); moveTaskToBack(true); }
+    /** «Назад»: сначала спрашиваем игру (пауза / выход из экрана), в главном меню — сворачиваем. */
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("window.__gftBack ? window.__gftBack() : false", value -> {
+            if (!"true".equals(value)) moveTaskToBack(true);
+        });
+    }
+
+    @Override protected void onDestroy() {
+        if (web != null) { web.removeJavascriptInterface("Android"); web.destroy(); }
+        super.onDestroy();
+    }
 }
