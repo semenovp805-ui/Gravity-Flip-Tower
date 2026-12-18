@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravity Flip Tower — скачать</title>
+<style>
+  body{margin:0;background:#171028;color:#fff;font:16px/1.4 system-ui,sans-serif;text-align:center;padding:24px 16px}
+  img{width:96px;height:96px;image-rendering:pixelated;border-radius:20px}
+  h1{margin:12px 0 4px;color:#ffd23f} p{color:#b8c0d0;margin:4px 0 20px}
+  .b{display:block;max-width:340px;margin:12px auto;padding:16px;border-radius:12px;background:#ffd23f;color:#171028;font-weight:700;text-decoration:none}
+  .b.s{background:#2a2250;color:#fff} small{display:block;font-weight:400;opacity:.75}
+</style></head><body>
+<img src="icon-192.png" alt="">
+<h1>Gravity Flip Tower</h1><p>Выбери свой вариант — всё бесплатно</p>
+<a id="apk" class="b" href="#">Скачать для Android (APK)<small>скачай, открой файл, нажми «Установить» → «Открыть»</small></a>
+<a id="win" class="b s" href="#">Скачать для Windows<small>один файл, запускается двойным кликом</small></a>
+<a id="lin" class="b s" href="#">Скачать для Linux (AppImage)</a>
+<a class="b s" href="index.html">Играть прямо сейчас в браузере<small>iPhone: «Поделиться» → «На экран Домой»</small></a>
+<script>
+  // адрес GitHub вычисляется из адреса страницы: имя.github.io/репозиторий/
+  const owner = location.hostname.split('.')[0], repo = location.pathname.split('/')[1] || '';
+  const base = `https://github.com/${owner}/${repo}/releases/latest/download/`;
+  apk.href = base + 'GravityTower.apk'; win.href = base + 'GravityTower-Windows.exe'; lin.href = base + 'GravityTower-Linux.AppImage';
+</script></body></html>

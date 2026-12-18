@@ -1,5 +1,11 @@
-name: Build APK and AAB
-on: [push, workflow_dispatch]
+name: Android (APK и AAB)
+on:
+  push:
+    branches: [main, master]
+    paths: ['app/**', 'build.gradle', 'settings.gradle', 'gradle.properties', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: android, cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,11 +32,16 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - run: gradle assembleRelease bundleRelease --no-daemon
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/*.apk GravityTower.apk
       - uses: actions/upload-artifact@v4
-        with:
-          name: GravityTower-APK
-          path: app/build/outputs/apk/release/*.apk
+        with: { name: GravityTower-APK, path: GravityTower.apk }
       - uses: actions/upload-artifact@v4
-        with:
-          name: GravityTower-AAB-for-GooglePlay
-          path: app/build/outputs/bundle/release/*.aab
+        with: { name: GravityTower-AAB-for-GooglePlay, path: app/build/outputs/bundle/release/*.aab }
+      # Постоянная ссылка: Releases -> latest -> GravityTower.apk
+      - name: Publish APK to release "latest"
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Gravity Flip Tower" \
+            --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage."
+          gh release upload latest GravityTower.apk --clobber
