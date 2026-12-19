@@ -9,6 +9,7 @@ concurrency: { group: desktop, cancel-in-progress: true }
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: windows-latest, script: "dist:win",   name: GravityTower-Windows, file: "desktop/dist/GravityTower-Windows.exe" }
@@ -34,6 +35,10 @@ jobs:
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Gravity Flip Tower" \
-            --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage."
-          gh release upload latest "${{ matrix.file }}" --clobber
+          # релиз создаёт тот, кто успел первым; остальные просто докладывают свои файлы
+          gh release create latest --title "Gravity Flip Tower" \
+            --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage." 2>/dev/null || true
+          for i in 1 2 3 4 5; do
+            gh release upload latest "${{ matrix.file }}" --clobber && break
+            sleep 6
+          done
