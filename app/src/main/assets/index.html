@@ -242,6 +242,22 @@ function getSprite(si, frame, hue, v) {
 
 /* ---- Анимированные эффекты скинов: блик, мерцание, мигающее пламя ---- */
 const fxCache = {};
+let noGlow = false;                                        // у копий шлейфа ореол не рисуем
+const glowCache = {};
+/** Ореол: силуэт кота, сдвинутый на 1 пиксель во все стороны и закрашенный цветом свечения (считается один раз) */
+function glowSprite(si, frame, hue) {
+  const sk = SKINS[si];
+  const col = sk.glow === 'rainbow' ? hsl((hue / HUES) * 360, 100, 60) : sk.glow;
+  const key = si + '_' + frame + '_' + hue;
+  if (glowCache[key]) return glowCache[key];
+  const base = getSprite(si, frame, hue, 0);
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const g = c.getContext('2d');
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) g.drawImage(base, 2 + dx, 2 + dy);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 16, 16);
+  glowCache[key] = c;
+  return c;
+}
 function skinSprite(si, frame, hue) {
   const sk = SKINS[si];
   const v = sk.ov2 && Math.floor(tick * 7) % 2 ? 1 : 0;           // второй кадр пламени/шипов
@@ -1985,7 +2001,9 @@ function drawPlayerAt(p, frame, alpha) {
   ctx.save();
   if (alpha < 1) ctx.globalAlpha = alpha;
   ctx.translate(ax, ay); ctx.scale(p.sqx || 1, p.sqy || 1);
+  noGlow = alpha < 1;
   drawCat(-6, p.g === 1 ? -12 : 0, S.skin, 1, p.face < 0, p.g === -1, frame);
+  noGlow = false;
   ctx.restore();
 }
 function drawPlayer() {
@@ -1998,7 +2016,7 @@ function drawPlayer() {
   if (sk.trail && now - trailAt > 45) {
     trailAt = now;
     trailHist.push({ x: p.x, y: p.y, g: p.g, face: p.face, sqx: p.sqx, sqy: p.sqy, frame });
-    if (trailHist.length > 5) trailHist.shift();
+    if (trailHist.length > 4) trailHist.shift();
   } else if (!sk.trail && trailHist.length) trailHist.length = 0;
   if (sk.trail && (Math.abs(p.vx) > 40 || Math.abs(p.vy) > 90)) {
     for (let i = 0; i < trailHist.length - 1; i++) drawPlayerAt(trailHist[i], trailHist[i].frame, 0.08 + 0.07 * i);
@@ -2021,13 +2039,15 @@ function drawCat(x, y, si, scale, fx, fy, frame) {
   const img = skinSprite(si, frame | 0, hue);
   const w = 12 * scale, k = scale;
   ctx.save();
-  if (sk.glow) {                                           // пульсирующее свечение
-    ctx.shadowColor = sk.glow === 'rainbow' ? hsl((tick * 240) % 360, 100, 60) : sk.glow;
-    ctx.shadowBlur = (1.1 + 0.7 * Math.sin(tick * 3 + si)) * Math.abs(ctx.getTransform().a) * Math.min(k, 3);
-  }
-  if (sk.alpha) ctx.globalAlpha *= sk.alpha - 0.08 * Math.sin(tick * 4);
   ctx.translate(x + (fx ? w : 0), y + (fy ? w : 0));
   ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
+  if (sk.glow && !noGlow) {                                // пульсирующий ореол: один готовый спрайт, без размытия
+    ctx.save();
+    ctx.globalAlpha *= 0.4 + 0.2 * Math.sin(tick * 3 + si);
+    ctx.drawImage(glowSprite(si, frame | 0, hue), -2 * k, -2 * k, 16 * k, 16 * k);
+    ctx.restore();
+  }
+  if (sk.alpha) ctx.globalAlpha *= sk.alpha - 0.08 * Math.sin(tick * 4);
   // покадровая анимация частями: хвост-волна, дыхание головы, моргание, ухо
   const ph = si * 0.9, t = tick;
   const d = (sx, sy, sw, sh, dx, dy) => ctx.drawImage(img, sx, sy, sw, sh, dx * k, dy * k, sw * k, sh * k);
