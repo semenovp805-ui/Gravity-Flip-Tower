@@ -1,6 +1,6 @@
 /* Service worker: после первого открытия игра работает без интернета.
    При обновлении игры поменяй VERSION — старый кэш удалится сам. */
-const VERSION = 'gft-v3';
+const VERSION = 'gft-v2';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './download.html',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'
