@@ -42,6 +42,10 @@ jobs:
       - name: Publish APK to release "latest"
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Gravity Flip Tower" \
-            --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage."
-          gh release upload latest GravityTower.apk --clobber
+          # релиз создаёт тот, кто успел первым; остальные просто докладывают свои файлы
+          gh release create latest --title "Gravity Flip Tower" \
+            --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage." 2>/dev/null || true
+          for i in 1 2 3 4 5; do
+            gh release upload latest GravityTower.apk --clobber && break
+            sleep 6
+          done
