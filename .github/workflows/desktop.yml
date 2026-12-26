@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, script: "dist:win",   name: GravityTower-Windows, file: "desktop/dist/GravityTower-Windows.exe" }
+          - { os: windows-latest, script: "dist:win",   name: GravityTower-Windows, file: "desktop/dist/*.exe" }
           - { os: ubuntu-latest,  script: "dist:linux", name: GravityTower-Linux,   file: "desktop/dist/GravityTower-Linux.AppImage" }
     runs-on: ${{ matrix.os }}
     steps:
@@ -38,7 +38,8 @@ jobs:
           # релиз создаёт тот, кто успел первым; остальные просто докладывают свои файлы
           gh release create latest --title "Gravity Flip Tower" \
             --notes "Android: GravityTower.apk. Windows: GravityTower-Windows.exe. Linux: GravityTower-Linux.AppImage." 2>/dev/null || true
+          gh release edit latest --notes "Windows: GravityTower-Setup.exe (установщик) или GravityTower-Windows.exe (без установки). Android: GravityTower.apk. Linux: GravityTower-Linux.AppImage. iPhone: веб-версия, «Поделиться» -> «На экран Домой»."
           for i in 1 2 3 4 5; do
-            gh release upload latest "${{ matrix.file }}" --clobber && break
+            gh release upload latest ${{ matrix.file }} --clobber && break
             sleep 6
           done

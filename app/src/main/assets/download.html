@@ -12,12 +12,18 @@
 <img src="icon-192.png" alt="">
 <h1>Gravity Flip Tower</h1><p>Выбери свой вариант — всё бесплатно</p>
 <a id="apk" class="b" href="#">Скачать для Android (APK)<small>скачай, открой файл, нажми «Установить» → «Открыть»</small></a>
-<a id="win" class="b s" href="#">Скачать для Windows<small>один файл, запускается двойным кликом</small></a>
+<a id="win" class="b s" href="#">Установить на Windows<small>скачай и открой: установится и запустится сам</small></a>
+<a id="port" class="b s" href="#">Windows без установки<small>один файл, двойной клик</small></a>
 <a id="lin" class="b s" href="#">Скачать для Linux (AppImage)</a>
-<a class="b s" href="index.html">Играть прямо сейчас в браузере<small>iPhone: «Поделиться» → «На экран Домой»</small></a>
+<a id="web" class="b s" href="index.html">Играть прямо сейчас в браузере<small>iPhone: «Поделиться» → «На экран Домой»</small></a>
 <script>
   // адрес GitHub вычисляется из адреса страницы: имя.github.io/репозиторий/
   const owner = location.hostname.split('.')[0], repo = location.pathname.split('/')[1] || '';
   const base = `https://github.com/${owner}/${repo}/releases/latest/download/`;
-  apk.href = base + 'GravityTower.apk'; win.href = base + 'GravityTower-Windows.exe'; lin.href = base + 'GravityTower-Linux.AppImage';
+  apk.href = base + 'GravityTower.apk'; win.href = base + 'GravityTower-Setup.exe'; port.href = base + 'GravityTower-Windows.exe'; lin.href = base + 'GravityTower-Linux.AppImage';
+  // кнопка для устройства посетителя — первой и жёлтой
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  const mine = ios ? web : /Android/.test(ua) ? apk : /Windows/.test(ua) ? win : /Linux/.test(ua) ? lin : web;
+  apk.classList.add('s'); mine.classList.remove('s');
+  document.querySelector('p').after(mine);
 </script></body></html>

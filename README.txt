@@ -23,7 +23,8 @@
       (разреши установку из неизвестных источников).
 
    В) ПРОГРАММА ДЛЯ КОМПЬЮТЕРА (папка desktop/)
-      Windows: GravityTower-Windows.exe — один файл, двойной клик, своё окно без браузера.
+      Windows: GravityTower-Setup.exe — установщик: открыл, и игра поставилась с ярлыком на рабочем столе.
+      GravityTower-Windows.exe — то же без установки, один файл.
       F11 — полный экран. Проверка у себя: desktop/run-local.sh (нужен Node.js).
 
 ЧЕРЕЗ ANDROID STUDIO: File -> Open -> эта папка -> Build -> Build APK(s).
