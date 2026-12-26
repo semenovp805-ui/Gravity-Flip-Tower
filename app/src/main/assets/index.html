@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Gravity Flip Tower</title>
 
 <!-- PWA / приложение -->
@@ -23,6 +23,7 @@
     -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   }
   body { position: fixed; inset: 0; width: 100%; }
+  #safe { position: fixed; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   #wrap { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
   canvas {
     display: block; width: 100%; height: 100%;
@@ -32,6 +33,7 @@
 </style>
 </head>
 <body>
+<div id="safe"></div>
 <div id="wrap"><canvas id="game" width="180" height="320"></canvas></div>
 
 <script>
@@ -386,7 +388,9 @@ const wrap = document.getElementById('wrap');
 
 const uiShiftFor = () => (state === 'play' || state === 'paused') ? 0 : UO;
 function resize() {
-  const iw = Math.max(1, window.innerWidth), ih = Math.max(1, window.innerHeight);
+  const pad = getComputedStyle(document.getElementById('safe'));
+  const pt = parseFloat(pad.paddingTop) || 0, pb = parseFloat(pad.paddingBottom) || 0, pl = parseFloat(pad.paddingLeft) || 0, pr = parseFloat(pad.paddingRight) || 0;
+  const iw = Math.max(1, window.innerWidth - pl - pr), ih = Math.max(1, window.innerHeight - pt - pb);
   const nh = Math.max(300, Math.min(440, Math.round(W * ih / iw)));
   // целый коэффициент внутреннего разрешения: пиксели игры ложатся на пиксели экрана ровно — без размытия
   const dpr = window.devicePixelRatio || 1;
@@ -407,6 +411,8 @@ function resize() {
   const s = Math.min(iw / W, ih / H);
   wrap.style.width = Math.floor(W * s) + 'px';
   wrap.style.height = Math.floor(H * s) + 'px';
+  wrap.style.left = 'calc(50% + ' + (pl - pr) / 2 + 'px)';
+  wrap.style.top = 'calc(50% + ' + (pt - pb) / 2 + 'px)';
 }
 window.addEventListener('resize', () => { resize(); });
 
@@ -961,13 +967,14 @@ function startRun() {
 }
 
 function goMenu() {
+  if (state === 'paused' && run && run.maxH > S.best) { S.best = run.maxH; save(); }
   state = 'menu';
   unlockScreen();
   setPalette(0, false);
 }
 
 function die(reason) {
-  if (window.__god || !player.alive || player.inv > 0) return;
+  if (!player.alive || player.inv > 0) return;
   player.alive = false;
   player.flipT = 0; player.g = 1;
   run.lives--;
@@ -1421,7 +1428,7 @@ function showToast(text) { toast = { text, until: performance.now() + 2200 }; }
    ===================================================================== */
 let touchSeen = false;
 let kbSeen = false;
-const showTouch = () => S.touch === 'on' || (S.touch === 'auto' && !kbSeen);
+const showTouch = () => S.touch === 'on' || (S.touch === 'auto' && !kbSeen && (touchSeen || matchMedia('(pointer: coarse)').matches));
 const TB = {                                                       // экранные кнопки
   tl: { x: 4,   y: 268, w: 38, h: 42, k: 'left' },
   tr: { x: 46,  y: 268, w: 38, h: 42, k: 'right' },
@@ -1658,7 +1665,7 @@ function drawAmbient() {
   ctx.restore();
   // пылинки/светлячки
   for (const m of motes) {
-    m.y -= m.v * 0.016 * (state === 'play' ? 1 : 0.5); if (m.y < -2) { m.y = H + 2; m.x = Math.random() * W; }
+    m.y -= m.v * fdt * (state === 'play' ? 1 : 0.5); if (m.y < -2) { m.y = H + 2; m.x = Math.random() * W; }
     const a = 0.25 + 0.25 * Math.sin(tick * 2 + m.ph);
     ctx.fillStyle = 'rgba(255,255,255,' + a + ')';
     ctx.fillRect(Math.round(m.x + Math.sin(tick + m.ph) * 4), Math.round(m.y), m.s > 0.8 ? 2 : 1, m.s > 0.8 ? 2 : 1);
@@ -2419,7 +2426,7 @@ function drawBlocks() {
         break;
       }
       case 'shroom': {
-        const sq = b.sq > 0 ? (b.sq -= 0.016, 1 - b.sq * 0.8) : 1;
+        const sq = b.sq > 0 ? (b.sq -= fdt, 1 - b.sq * 0.8) : 1;
         const cy2 = y + b.h * (1 - sq * 0.5) - b.h * 0.5;
         ctx.fillStyle = '#f0e0c0'; ctx.fillRect(x + b.w / 2 - 3, y + 4, 6, b.h);              // ножка
         const ch = Math.round(b.h * 0.8 * sq) + 1;
@@ -3050,10 +3057,6 @@ function drawTouchButtons() {
     ctx.fillRect(b.x, b.y, b.w, 1); ctx.fillRect(b.x, b.y + b.h - 1, b.w, 1); ctx.fillRect(b.x, b.y, 1, b.h); ctx.fillRect(b.x + b.w - 1, b.y, 1, b.h);
     const cx = Math.round(b.x + b.w / 2), cy = Math.round(b.y + b.h / 2);
     ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < 6; i++) {                              // треугольник-стрелка
-      const w = 1 + i * 2;
-      if (n === 'tl') ctx.fillRect(cx - 5 + i, cy - Math.floor(w / 2) + (6 - 6 + 0) - (5 - i) + (5 - i), 1, 1);
-    }
     drawArrow(n, cx, cy);
   }
 }
@@ -3487,8 +3490,8 @@ function render() {
     ctx.save(); ctx.translate(0, UO); drawMenuScene(); ctx.restore();
   } else {
     drawBackground();
-    drawBiomeBack(1 / 60);
-    drawWeatherBack(1 / 60);
+    drawBiomeBack(fdt);
+    drawWeatherBack(fdt);
     drawAmbient();
     drawWalls();
     drawWallDecor();
@@ -3502,8 +3505,8 @@ function render() {
     }
   }
 
-  if (state !== 'menu' && state !== 'intro') drawWeatherFront(1 / 60);
-  if (state !== 'menu' && state !== 'intro') drawBiomeFront(1 / 60);
+  if (state !== 'menu' && state !== 'intro') drawWeatherFront(fdt);
+  if (state !== 'menu' && state !== 'intro') drawBiomeFront(fdt);
   if (state !== 'menu' && state !== 'intro') drawDarkness();
   drawVignette();
   const uiShift = uiShiftFor();
@@ -3548,9 +3551,16 @@ function render() {
   }
   if (flash > 0) { ctx.globalAlpha = Math.min(0.35, flash * 1.5); ctx.fillStyle = flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   if (performance.now() < toast.until) {
-    const t = textSprite(toast.text, 9, '#ffd23f');
-    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(Math.round(W / 2 - t.width / 2 - 4), H - 16, t.width + 8, 13);
-    drawText(toast.text, W / 2, H - 15, 9, '#ffd23f', 'center', true);
+    const lines = [''];
+    for (const word of toast.text.split(' ')) {
+      const t = (lines[lines.length - 1] + ' ' + word).trim();
+      if (lines[lines.length - 1] && textSprite(t, 9, '#ffd23f').width > W - 14) lines.push(word); else lines[lines.length - 1] = t;
+    }
+    lines.forEach((line, i) => {
+      const y = H - 15 - (lines.length - 1 - i) * 11, w = Math.min(W - 4, textSprite(line, 9, '#ffd23f').width + 8);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(Math.round((W - w) / 2), y - 2, w, 11);
+      drawText(line, W / 2, y, 9, '#ffd23f', 'center', true);
+    });
   }
   ctx.restore();
 }
@@ -3588,6 +3598,10 @@ window.addEventListener('keydown', e => {
     else if (state === 'paused') act('resume');
     else if (state === 'shop' && chest.phase !== 'spin') act('open');
   }
+});
+window.addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || e.repeat || !document.documentElement.requestFullscreen) return;
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
 });
 window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) { e.preventDefault(); setKey(k, false); } });
 
@@ -3628,6 +3642,12 @@ window.addEventListener('pointerdown', e => {
   const [x, y] = toLogical(e);
   press(x, y, e.pointerId);
 });
+window.addEventListener('pointermove', e => {
+  const cur = touchHolds[e.pointerId];
+  if (cur !== 'tl' && cur !== 'tr') return;
+  const [x, y] = toLogical(e), other = cur === 'tl' ? 'tr' : 'tl';
+  if (inRect(x, y, TB[other])) { release(e.pointerId); touchHolds[e.pointerId] = other; setKey(TB[other].k, true); }
+});
 window.addEventListener('pointerup', e => release(e.pointerId));
 window.addEventListener('pointercancel', e => release(e.pointerId));
 window.addEventListener('contextmenu', e => e.preventDefault());
@@ -3660,11 +3680,12 @@ function fallbackCopy(text) {
 /* =====================================================================
    ГЛАВНЫЙ ЦИКЛ
    ===================================================================== */
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, fdt = 1 / 60;
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.1) dt = 0.1;
+  fdt = Math.max(0, dt);
   acc += dt;
   while (acc >= STEP) { update(STEP); acc -= STEP; }
   render();
@@ -3698,42 +3719,6 @@ window.__gft = {
 };
 })();
 </script>
-<style>
-  #dbgBtn{position:fixed;bottom:max(4px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:50;
-    font:700 11px/1 system-ui,sans-serif;color:#171028;background:#ffd23f;border:0;border-radius:6px;padding:7px 9px;touch-action:manipulation}
-  #dbg{position:fixed;bottom:calc(max(4px,env(safe-area-inset-bottom,0px)) + 30px);left:50%;transform:translateX(-50%);z-index:50;width:min(230px,70vw);
-    background:rgba(23,16,40,.94);color:#fff;border:1px solid #5b43d6;border-radius:8px;padding:10px;font:12px/1.35 system-ui,sans-serif;display:none;touch-action:manipulation}
-  #dbg label{display:flex;gap:8px;align-items:center;margin:0 0 8px}
-  #dbg select,#dbg button{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:6px;border:1px solid #5b43d6;background:#2a2250;color:#fff;margin:0 0 8px}
-  #dbg small{opacity:.7;display:block}
-</style>
-<button id="dbgBtn" type="button">DEBUG</button>
-<div id="dbg">
-  <label><input type="checkbox" id="dbgGod"> Бессмертие (G)</label>
-  <select id="dbgSkin"></select>
-  <button type="button" id="dbgCoins">+99 999 монет</button>
-  <button type="button" id="dbgUnlock">Открыть все скины</button>
-  <small>Скин меняется сразу, даже во время забега. Выбор скина открывает все.</small>
-</div>
-<script>
-(function(){
-  const g = window.__gft, $ = id => document.getElementById(id);
-  function unlock(){ g.S.owned = g.SKINS.map((_, i) => i); }
-  const sel = $('dbgSkin');
-  g.SKINS.forEach((sk, i) => { const o = document.createElement('option'); o.value = i;
-    o.textContent = g.RARITY[sk.r].name[0] + ' · ' + sk.name; sel.appendChild(o); });
-  sel.value = g.S.skin;
-  sel.onchange = () => { unlock(); g.S.skin = +sel.value; };
-  $('dbgBtn').onclick = () => { const p = $('dbg'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; sel.value = g.S.skin; };
-  $('dbgGod').onchange = e => { window.__god = e.target.checked; };
-  $('dbgCoins').onclick = () => { g.S.coins += 99999; };
-  $('dbgUnlock').onclick = unlock;
-  addEventListener('keydown', e => { if (e.key === 'g' || e.key === 'G') { const c = $('dbgGod'); c.checked = !c.checked; window.__god = c.checked; } });
-  // кнопка видна только в меню и на паузе, чтобы не мешать игре
-  setInterval(() => { const show = g.state === 'menu' || g.state === 'paused'; $('dbgBtn').style.display = show ? 'block' : 'none'; if (!show) $('dbg').style.display = 'none'; }, 200);
-  // нажатия по панели не должны доходить до игры
-  for (const id of ['dbgBtn', 'dbg']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
-})();
-</script>
+
 </body>
 </html>

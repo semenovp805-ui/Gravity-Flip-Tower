@@ -1,12 +1,12 @@
 {
   "name": "gravity-flip-tower",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Gravity Flip Tower — пиксельный платформер",
   "author": "Gravity Tower",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win portable",
+    "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux AppImage"
   },
   "devDependencies": {
@@ -16,9 +16,36 @@
   "build": {
     "appId": "com.gravitytower.game",
     "productName": "Gravity Flip Tower",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "game/**/*"],
-    "win": { "target": "portable", "icon": "build/icon.png", "artifactName": "GravityTower-Windows.exe" },
-    "linux": { "target": "AppImage", "icon": "build/icon.png", "category": "Game", "artifactName": "GravityTower-Linux.AppImage" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "game/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png",
+      "category": "Game",
+      "artifactName": "GravityTower-Linux.AppImage"
+    },
+    "nsis": {
+      "artifactName": "GravityTower-Setup.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "runAfterFinish": true
+    },
+    "portable": {
+      "artifactName": "GravityTower-Windows.exe"
+    }
   }
 }
