@@ -386,7 +386,7 @@ let ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const wrap = document.getElementById('wrap');
 
-const uiShiftFor = () => (state === 'play' || state === 'paused') ? 0 : UO;
+const uiShiftFor = () => (state === 'play' || state === 'paused' || state === 'mpintro') ? 0 : UO;
 function resize() {
   const pad = getComputedStyle(document.getElementById('safe'));
   const pt = parseFloat(pad.paddingTop) || 0, pb = parseFloat(pad.paddingBottom) || 0, pl = parseFloat(pad.paddingLeft) || 0, pr = parseFloat(pad.paddingRight) || 0;
@@ -755,11 +755,12 @@ function skinFx(dt) {
 /* =====================================================================
    ГЕНЕРАЦИЯ БАШНИ
    ===================================================================== */
+let rng = Math.random;             // в мультиплеере — общее зерно на всех
 function addBlock(x, y, w, h, type) { const b = { x, y, w, h, type, t: 0, alive: true }; blocks.push(b); return b; }
-function addCoin(x, y) { if (Math.random() > 0.3) return; coins.push({ x, y, got: false, ph: Math.random() * 6 }); }
-function addHead(side, y) { heads.push({ side, y, t: 1 + Math.random() * 2, charge: 0, open: 0 }); }
+function addCoin(x, y) { if (rng() > 0.3) return; coins.push({ x, y, got: false, ph: rng() * 6 }); }
+function addHead(side, y) { const t = 1 + rng() * 2; heads.push({ side, y, t, off: t, charge: 0, open: 0 }); }
 function addWSpike(side, y, h) { wspikes.push({ side, y, h }); }
-function addSaw(y, x0, x1, speed) { saws.push({ x: x0 + Math.random() * (x1 - x0), y, x0, x1, dir: Math.random() < 0.5 ? 1 : -1, speed, rot: 0 }); }
+function addSaw(y, x0, x1, speed) { const x = x0 + rng() * (x1 - x0), dir = rng() < 0.5 ? 1 : -1; saws.push({ x, y, x0, x1, dir, speed, rot: 0, p0: x - x0, d0: dir }); }
 
 /** Сейв-зона: платформа с проёмом (чтобы пройти выше) */
 function genSafe(k, yb) {
@@ -813,7 +814,7 @@ const PATTERNS = {
   },
   /** джунгли: грибы-батуты подбрасывают высоко */
   shrooms(yb, k) {
-    const left = Math.random() < 0.5;
+    const left = rng() < 0.5;
     addBlock(left ? WL + 8 : WR - 34, yb - 14, 26, 8, 'shroom');
     addBlock(left ? WR - 36 : WL, yb - 92, 36, 8, 'block');
     addCoin(left ? WL + 21 : WR - 21, yb - 60); addCoin(80, yb - 76);
@@ -835,7 +836,7 @@ const PATTERNS = {
   },
   /** блок переворота гравитации */
   flip(yb, k) {
-    const left = Math.random() < 0.5;
+    const left = rng() < 0.5;
     addBlock(left ? WL : WR - 14, yb - 40, 14, 14, 'flip');
     for (let i = 0; i < 6; i++) addCoin(left ? WL + 40 + (i % 2) * 30 : WR - 40 - (i % 2) * 30, yb - 20 - i * 14);
     addBlock(left ? WR - 34 : WL, yb - 90, 34, 8, 'block');
@@ -877,9 +878,9 @@ function genChunk0(k) {
   const wOf = p => p[1] * (HAZ[p[0]] ? 1 + seg.n * 0.4 : 1);       // выше — опасные участки выпадают чаще
   let name;
   if (lastPat === 'flip') name = 'coins';
-  else if (band === FIRE && lastPat !== 'fireheads' && fits('fireheads') && Math.random() < 0.7) name = 'fireheads';
+  else if (band === FIRE && lastPat !== 'fireheads' && fits('fireheads') && rng() < 0.7) name = 'fireheads';
   else {
-    const total = pool.reduce((a, p) => a + wOf(p), 0); let r = Math.random() * total;
+    const total = pool.reduce((a, p) => a + wOf(p), 0); let r = rng() * total;
     name = pool[0][0];
     for (const p of pool) { r -= wOf(p); if (r <= 0) { name = p[0]; break; } }
   }
@@ -948,6 +949,7 @@ function ensureGen() {
    ЗАБЕГ
    ===================================================================== */
 function startRun() {
+  rng = mp ? mulberry32(mp.seed) : Math.random;
   blocks = []; coins = []; wspikes = []; saws = []; zones = []; heads = []; fireballs = []; particles = []; floaters = [];
   nextK = 0; lastPat = ''; flipCool = 0; newSegment(0);
   addBlock(WL, 0, SW, 90, 'safe');
@@ -967,6 +969,7 @@ function startRun() {
 }
 
 function goMenu() {
+  if (mp) { if (NET) NET.netClose(); mp = null; rng = Math.random; }
   if (state === 'paused' && run && run.maxH > S.best) { S.best = run.maxH; save(); }
   state = 'menu';
   unlockScreen();
@@ -985,6 +988,7 @@ function die(reason) {
   burst(player.x + PW / 2, player.y + PH / 2, 34, cols, 150, 260);
   sfx.death(); vibrate(80);
   save();
+  if (mp) { mpDied(); return; }
   if (run.lives <= 0) {
     run.over = 1.1;
     if (run.maxH > S.best) { S.best = run.maxH; run.newBest = true; save(); }
@@ -1200,25 +1204,9 @@ function hazards() {
   }
 }
 
-function updatePlay(dt) {
+/** монеты, которые подбирает свой кот */
+function pickCoins() {
   const r = run;
-  r.time += dt;
-  if (player.inv > 0) player.inv -= dt;
-
-  if (r.over > 0) {                                   // анимация перед экраном результатов
-    r.over -= dt; updateCamera(dt);
-    if (r.over <= 0) { state = 'dead'; unlockScreen(); }
-    return;
-  }
-  if (r.respawn > 0) {
-    r.respawn -= dt; updateCamera(dt);
-    if (r.respawn <= 0) respawn();
-    return;
-  }
-
-  stepPlayer(dt);
-  hazards();
-
   // монеты
   for (const c of coins) {
     if (c.got) continue;
@@ -1228,7 +1216,10 @@ function updatePlay(dt) {
       burst(c.x, c.y, 5, ['#ffd23f', '#fff3a0'], 60, 0);
     }
   }
+}
 
+/** блоки, огнемёты, пилы */
+function worldStep(dt) {
   // возвращение исчезнувших блоков
   for (const b of blocks) {
     if (b.type !== 'crumble') continue;
@@ -1254,7 +1245,11 @@ function updatePlay(dt) {
   // головы-огнемёты
   for (const h of heads) {
     if (Math.abs(h.y - player.y) > 260) continue;
-    h.t -= dt; if (h.rec > 0) h.rec = Math.max(0, h.rec - dt * 5);
+    if (mp) {                                           // по общим часам — залпы у всех одновременно
+      const c = (Math.max(0, mp.T) + h.off) / 2.4, n = Math.floor(c);
+      h.t = h.n !== undefined && n > h.n ? 0 : (1 - (c - n)) * 2.4; h.n = n;
+    } else h.t -= dt;
+    if (h.rec > 0) h.rec = Math.max(0, h.rec - dt * 5);
     if (h.t <= 0.7 && h.charge === 0) h.charge = 1;
     h.open += ((h.charge ? 1 : 0) - h.open) * Math.min(1, dt * 12);
     if (h.t <= 0) {
@@ -1276,10 +1271,57 @@ function updatePlay(dt) {
   }
   // пилы
   for (const s of saws) {
-    s.x += s.dir * s.speed * dt;
-    if (s.x < s.x0) { s.x = s.x0; s.dir = 1; } else if (s.x > s.x1) { s.x = s.x1; s.dir = -1; }
+    if (mp && s.x1 > s.x0) {
+      const len = s.x1 - s.x0, u = (((s.d0 > 0 ? s.p0 : 2 * len - s.p0) + s.speed * Math.max(0, mp.T)) % (2 * len));
+      s.x = s.x0 + (u <= len ? u : 2 * len - u); s.dir = u <= len ? 1 : -1;
+    } else {
+      s.x += s.dir * s.speed * dt;
+      if (s.x < s.x0) { s.x = s.x0; s.dir = 1; } else if (s.x > s.x1) { s.x = s.x1; s.dir = -1; }
+    }
     s.rot += dt * 14;
   }
+}
+
+function trackHeight() {
+  const r = run;
+  // высота и биом
+  const h = Math.max(0, Math.floor(-player.y / PXM));
+  if (h > r.maxH) r.maxH = h;
+  const wantPal = BIOME_ORDER[Math.floor(r.maxH / 50) % BIOME_ORDER.length];
+  if (wantPal !== palIdx) {
+    setPalette(wantPal, false);
+    if (wantPal === WINTER) showToast(T('winter'));
+    if (wantPal === JUNGLE) showToast(T('jungle'));
+    if (wantPal === FIRE) showToast(T('fire'));
+    if (wantPal === 1) showToast(T('cave'));
+    if (wantPal === 3) showToast(T('water'));
+    if (wantPal === 4) showToast(T('forest'));
+    if (wantPal === 5) showToast(T('candy'));
+  }
+}
+
+function updatePlay(dt) {
+  if (mp) { mpPlay(dt); return; }
+  const r = run;
+  r.time += dt;
+  if (player.inv > 0) player.inv -= dt;
+
+  if (r.over > 0) {                                   // анимация перед экраном результатов
+    r.over -= dt; updateCamera(dt);
+    if (r.over <= 0) { state = 'dead'; unlockScreen(); }
+    return;
+  }
+  if (r.respawn > 0) {
+    r.respawn -= dt; updateCamera(dt);
+    if (r.respawn <= 0) respawn();
+    return;
+  }
+
+  stepPlayer(dt);
+  hazards();
+
+  pickCoins();
+  worldStep(dt);
 
   // сейв-зона достигнута
   for (const z of zones) {
@@ -1296,20 +1338,7 @@ function updatePlay(dt) {
     }
   }
 
-  // высота и биом
-  const h = Math.max(0, Math.floor(-player.y / PXM));
-  if (h > r.maxH) r.maxH = h;
-  const wantPal = BIOME_ORDER[Math.floor(r.maxH / 50) % BIOME_ORDER.length];
-  if (wantPal !== palIdx) {
-    setPalette(wantPal, false);
-    if (wantPal === WINTER) showToast(T('winter'));
-    if (wantPal === JUNGLE) showToast(T('jungle'));
-    if (wantPal === FIRE) showToast(T('fire'));
-    if (wantPal === 1) showToast(T('cave'));
-    if (wantPal === 3) showToast(T('water'));
-    if (wantPal === 4) showToast(T('forest'));
-    if (wantPal === 5) showToast(T('candy'));
-  }
+  trackHeight();
 
   // лава: стоит в сейв-зоне, иначе поднимается
   const cp = r.cp;
@@ -1333,9 +1362,11 @@ function update(dt) {
   if (irisOpen < 1) irisOpen += dt;
   if (state === 'paused') return;
   if (state === 'intro') { updateIntro(dt); return; }
+  if (state === 'mpintro') { updateMpIntro(dt); return; }
   if (state === 'play') { updatePlay(dt); return; }
   if (state === 'dead') { updateCamera(dt); return; }
   if (state === 'shop') updateChest(dt);
+  if (mp && state === 'mpover') { updateCamera(dt); return; }
   // меню: башня медленно "едет"
   cam.y -= 16 * dt;
 }
@@ -1441,11 +1472,12 @@ function layout() {
   const L = [];
   switch (state) {
     case 'menu':
-      L.push({ id: 'play', x: 20, y: 146, w: 140, h: 32, label: T('play'), primary: true, size: 14 });
-      L.push({ id: 'shop', x: 20, y: 186, w: 140, h: 24, label: T('chest'), size: 11, coinCost: CHEST_PRICE });
-      L.push({ id: 'skins', x: 20, y: 217, w: 140, h: 24, label: T('skins'), size: 11 });
-      L.push({ id: 'settings', x: 20, y: 248, w: 140, h: 24, label: T('settings'), size: 11 });
-      if (canInstall()) L.push({ id: 'install', x: 20, y: 282, w: 140, h: 20, label: T('install'), size: 8 });
+      L.push({ id: 'play', x: 20, y: 142, w: 140, h: 30, label: T('play'), primary: true, size: 14 });
+      L.push({ id: 'mp:open', x: 20, y: 177, w: 140, h: 25, label: M('mp'), size: 11, accent: true });
+      L.push({ id: 'shop', x: 20, y: 207, w: 140, h: 22, label: T('chest'), size: 11, coinCost: CHEST_PRICE });
+      L.push({ id: 'skins', x: 20, y: 233, w: 140, h: 22, label: T('skins'), size: 11 });
+      L.push({ id: 'settings', x: 20, y: 259, w: 140, h: 22, label: T('settings'), size: 11 });
+      if (canInstall()) L.push({ id: 'install', x: 20, y: 285, w: 140, h: 18, label: T('install'), size: 8 });
       break;
     case 'skins': {
       const per = 8, pages = Math.ceil(SKINS.length / per);
@@ -1501,6 +1533,10 @@ function layout() {
       L.push({ id: 'menu', x: 20, y: 252, w: 140, h: 24, label: T('menu'), size: 11 });
       break;
   }
+  if (state === 'mp' || state === 'mpfind' || state === 'mplobby' || state === 'mpover' || (state === 'play' && mp)) {
+    if (state === 'play') L.length = 0;
+    mpLayout(L);
+  }
   return L;
 }
 
@@ -1513,6 +1549,7 @@ function act(id) {
     else showToast(T('skinPick'));
     return;
   }
+  if (id.startsWith('mp:')) { mpAct(id); return; }
   if (id.startsWith('pg:')) { skinPage = Math.max(0, Math.min(Math.ceil(SKINS.length / 8) - 1, skinPage + (+id.slice(3)))); return; }
   switch (id) {
     case 'play': if (state === 'menu') startIntro(); else startRun(); break;
@@ -2722,7 +2759,7 @@ function updateVis(p, dt) {
   vis.tilt += (tt - vis.tilt) * Math.min(1, dt * 12);
   vis.bob = p.onGround && Math.abs(p.vx) > 40 ? Math.abs(Math.sin(p.anim * Math.PI / 2)) * 1 : 0;
 }
-function drawPlayerAt(p, frame, alpha, v) {
+function drawPlayerAt(p, frame, alpha, v, skin) {
   v = v || vis;
   const cx = Math.round(p.x + PW / 2), cy = sy(p.y + PH / 2);
   const onWall = Math.abs(v.wr) > 0.6;
@@ -2735,7 +2772,7 @@ function drawPlayerAt(p, frame, alpha, v) {
   ctx.translate(0, 5 - (onWall ? 0 : v.bob));
   ctx.scale(p.sqx || 1, p.sqy || 1);
   noGlow = alpha < 1;
-  drawCat(-6, -12, S.skin, 1, fx, false, onWall ? 1 : frame);
+  drawCat(-6, -12, skin === undefined ? S.skin : skin, 1, fx, false, onWall ? 1 : frame);
   noGlow = false;
   ctx.restore();
 }
@@ -2941,7 +2978,7 @@ function drawButton(b) {
     ctx.fillRect(b.x - 3, y - 3, b.w + 6, b.h + 6);
   }
   ctx.fillStyle = '#000'; ctx.fillRect(b.x - 1, y - 1, b.w + 2, b.h + 2);
-  ctx.fillStyle = b.primary ? '#ffd23f' : (b.danger ? '#5a1d2a' : '#2a2a44');
+  ctx.fillStyle = b.primary ? '#ffd23f' : b.accent ? '#2d5f8a' : (b.danger ? '#5a1d2a' : '#2a2a44');
   ctx.fillRect(b.x, y, b.w, b.h);
   ctx.fillStyle = b.primary ? '#b8860b' : 'rgba(0,0,0,0.35)'; ctx.fillRect(b.x, y + b.h - 2, b.w, 2);
   ctx.fillStyle = b.primary ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.12)'; ctx.fillRect(b.x, y, b.w, 1);
@@ -3488,6 +3525,8 @@ function render() {
   }
   if (state === 'menu' || state === 'intro') {
     ctx.save(); ctx.translate(0, UO); drawMenuScene(); ctx.restore();
+  } else if (state === 'mpintro') {
+    mpDrawCastle();
   } else {
     drawBackground();
     drawBiomeBack(fdt);
@@ -3497,17 +3536,19 @@ function render() {
     drawWallDecor();
     drawBiomeWalls();
     drawTorchesAndLight();
-    if (state === 'play' || state === 'paused' || state === 'dead') {
+    if (state === 'play' || state === 'paused' || state === 'dead' || state === 'mpover') {
       drawZones(); drawCoins(); drawSaws(); drawWallSpikes(); drawHeads(); drawBlocks(); drawBlockProps(); drawCatLight();
+      if (mp) mpDrawPeers();
       drawPlayer(); drawFireballs(); drawParticlesW(); drawFloaters(); drawLava();
     } else {
       drawZones(); drawParticlesW();
     }
   }
 
-  if (state !== 'menu' && state !== 'intro') drawWeatherFront(fdt);
-  if (state !== 'menu' && state !== 'intro') drawBiomeFront(fdt);
-  if (state !== 'menu' && state !== 'intro') drawDarkness();
+  if (state !== 'menu' && state !== 'intro' && state !== 'mpintro') drawWeatherFront(fdt);
+  if (state !== 'menu' && state !== 'intro' && state !== 'mpintro') drawBiomeFront(fdt);
+  if (state !== 'menu' && state !== 'intro' && state !== 'mpintro') drawDarkness();
+  if (mp && state === 'play') mpDrawTags();
   drawVignette();
   const uiShift = uiShiftFor();
   ctx.save(); ctx.translate(0, uiShift);
@@ -3517,7 +3558,8 @@ function render() {
     case 'shop': drawShop(); break;
     case 'settings': dim(0.7); drawHeader(T('settings')); break;
     case 'install': drawInstall(); break;
-    case 'play': drawHud(); drawTouchButtons(); break;
+    case 'play': if (mp) { drawTouchButtons(); mpDrawHud(); } else { drawHud(); drawTouchButtons(); } break;
+    case 'mp': case 'mpfind': case 'mplobby': case 'mpover': mpDrawScreen(); break;
     case 'paused': drawHud(); drawPaused(); break;
     case 'dead': drawDead(); break;
   }
@@ -3535,7 +3577,7 @@ function render() {
     drawButton(b);
     ctx.restore();
   });
-  if (state !== 'play' && state !== 'intro') {              // быстрый "проявляющийся" переход между экранами
+  if (state !== 'play' && state !== 'intro' && state !== 'mpintro') {   // быстрый "проявляющийся" переход между экранами
     const fa = 0.55 * (1 - clamp01(uiAge() / 0.28));
     if (fa > 0.01) { ctx.fillStyle = 'rgba(0,0,0,' + fa + ')'; ctx.fillRect(0, -300, W, H + 600); }
   }
@@ -3576,11 +3618,20 @@ function setKey(k, down) {
 }
 
 window.addEventListener('keydown', e => {
+  if (modal) { if (e.code === 'Escape') closeModal(); return; }
   const k = KEYMAP[e.code];
   if (k) kbSeen = true;
   if (k) e.preventDefault();
   if (e.repeat) return;
   initAudio();
+  if (mp && state === 'play') {
+    if (k) { setKey(k, true); return; }
+    if (e.code === 'Escape' || e.code === 'KeyP') mpBack();
+    else if (/^Digit[1-4]$/.test(e.code)) mpEmote(+e.code.slice(5) - 1);
+    return;
+  }
+  if (state === 'mpintro') return;
+  if (state === 'mp' || state === 'mpfind' || state === 'mplobby' || state === 'mpover') { if (e.code === 'Escape') mpBack(); return; }
   if (state === 'play') {
     if (k) { setKey(k, true); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') act('pause');
@@ -3600,6 +3651,7 @@ window.addEventListener('keydown', e => {
   }
 });
 window.addEventListener('keydown', e => {
+  if (modal) return;
   if (e.code !== 'KeyF' || e.repeat || !document.documentElement.requestFullscreen) return;
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
 });
@@ -3614,9 +3666,11 @@ const inRect = (x, y, b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b
 /** Нажатие в логических координатах canvas */
 function press(x, y, pid) {
   initAudio();
+  if (state === 'mpintro') return;
   if (state === 'intro') { if (introT < INTRO.iris0) introT = INTRO.iris0; return; }
   if (state === 'play') {
     const pb = layout().find(b => inRect(x, y, b));
+    if (!pb && mp && mp.menu) return;
     if (pb) { pressed = { id: pb.id, at: performance.now() }; act(pb.id); return; }
     if (showTouch()) {
       for (const n in TB) if (inRect(x, y, TB[n])) { touchHolds[pid] = n; setKey(TB[n].k, true); return; }
@@ -3636,6 +3690,7 @@ function release(pid) {
 }
 
 window.addEventListener('pointerdown', e => {
+  if (modal && modal.contains(e.target)) return;
   if (e.pointerType === 'touch' || e.pointerType === 'pen') { touchSeen = true; kbSeen = false; }
   try { window.focus(); } catch (er) {}
   e.preventDefault();
@@ -3654,7 +3709,7 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('dblclick', e => e.preventDefault());
 
 function autoPause() {
-  if (state === 'play') { act('pause'); }
+  if (state === 'play' && !mp) { act('pause'); }
 }
 document.addEventListener('visibilitychange', () => {
   last = performance.now(); if (document.hidden) autoPause();
@@ -3694,6 +3749,778 @@ function frame(now) {
 }
 
 
+/* =====================================================================
+   МУЛЬТИПЛЕЕР (точка доступа / общая Wi‑Fi сеть, без интернета)
+   Звезда по TCP: хозяин комнаты пересылает сообщения остальным.
+   Каждый сам считает физику своего кота, башня у всех из одного зерна.
+   ===================================================================== */
+const NET = window.desktopNet || (window.Android && window.Android.netHost ? window.Android : null);
+const MP_VER = 1, MP_MAX = 4, ROPE = 34, NICK_MAX = 10;
+const PCOL = ['#ffd23f', '#5fd8ff', '#ff7ac0', '#8dff6a'];
+const MPT = {
+  ru: {
+    mp:'МУЛЬТИПЛЕЕР', nick:'НИК', nickAsk:'Твой ник (до 10 букв)', host:'СОЗДАТЬ КОМНАТУ', find:'НАЙТИ КОМНАТУ',
+    hint:'Один включает точку доступа, остальные к ней подключаются. Интернет не нужен.',
+    appOnly:'Мультиплеер работает только в приложении (Android и ПК)', searching:'Ищем комнаты', none:'Пока пусто. Проверь, что все в одной сети.',
+    ip:'ВВЕСТИ IP', ipAsk:'IP хозяина комнаты', room:'КОМНАТА', empty:'СВОБОДНО', you:'ТЫ', boss:'ХОЗЯИН',
+    classic:'КЛАССИКА', chain:'ЦЕПИ', classicInfo:'1 жизнь. Кто дольше всех проживёт — тот и победил.', chainInfo:'3 жизни. Коты скованы! Встань на блок — и друг повиснет на цепи.',
+    start:'СТАРТ!', wait:'Ждём хозяина...', leave:'ВЫЙТИ', connecting:'Подключаемся...', full:'Комната заполнена', busy:'Там уже играют', ver:'Разные версии игры — обновитесь',
+    closed:'Комната закрыта', fail:'Не получилось подключиться', netErr:'Ошибка сети', left:v => v + ' вышел', joined:v => v + ' в комнате!',
+    castle:'ВСЕ В ЗАМОК!', go:'ВПЕРЁД!', out:'ТЫ ВЫБЫЛ. Смотри за друзьями!', winner:v => v + ' ПОБЕЖДАЕТ!', results:'ИТОГИ', team:v => 'Команда: ' + v + ' м',
+    again:'ЕЩЁ РАЗ', lobby:'КОМНАТА', cont:'ПРОДОЛЖИТЬ', emotes:['МЯУ!','ЖДИ!','СЮДА!','ХА-ХА!'], sec:'с'
+  },
+  en: {
+    mp:'MULTIPLAYER', nick:'NAME', nickAsk:'Your nickname (up to 10)', host:'CREATE ROOM', find:'FIND ROOM',
+    hint:'One player turns on a hotspot, the others connect to it. No internet needed.',
+    appOnly:'Multiplayer works only in the app (Android and PC)', searching:'Searching', none:'Nothing yet. Make sure you share one network.',
+    ip:'ENTER IP', ipAsk:'Host IP address', room:'ROOM', empty:'FREE', you:'YOU', boss:'HOST',
+    classic:'CLASSIC', chain:'CHAINS', classicInfo:'1 life. Whoever survives the longest wins.', chainInfo:'3 lives. Cats are chained! Stand on a block and your friend can hang.',
+    start:'START!', wait:'Waiting for host...', leave:'LEAVE', connecting:'Connecting...', full:'Room is full', busy:'Game already running', ver:'Different game versions — update',
+    closed:'Room closed', fail:'Could not connect', netErr:'Network error', left:v => v + ' left', joined:v => v + ' joined!',
+    castle:'INTO THE CASTLE!', go:'GO!', out:'YOU ARE OUT. Watch your friends!', winner:v => v + ' WINS!', results:'RESULTS', team:v => 'Team: ' + v + ' m',
+    again:'AGAIN', lobby:'ROOM', cont:'RESUME', emotes:['MEOW!','WAIT!','HERE!','HA-HA!'], sec:'s'
+  }
+};
+const M = (k, v) => { const r = (MPT[S.lang] || MPT.ru)[k]; return typeof r === 'function' ? r(v) : r; };
+
+let mp = null;                          // комната и матч
+let mpRooms = [], mpFindT = 0;
+
+const cleanNick = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f|<>]/g, '').trim().slice(0, NICK_MAX);
+const myNick = () => cleanNick(S.nick) || (S.lang === 'en' ? 'Cat' : 'Котик');
+const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : (d || 0);
+const okSkin = i => SKINS[i] ? i : 0;
+function mulberry32(a) {
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/* ---------- ввод текста поверх canvas ---------- */
+let modal = null;
+function closeModal() { if (modal) { modal.remove(); modal = null; } }
+function askText(title, value, max, numeric, done) {
+  closeModal();
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(5,3,15,.85);display:flex;align-items:flex-start;justify-content:center;z-index:5';
+  const box = document.createElement('form');
+  box.style.cssText = 'margin-top:16vh;background:#2a2a44;border:3px solid #ffd23f;padding:16px;width:min(280px,80vw);font:16px Tiny5G,monospace;color:#fff;text-align:center';
+  const h = document.createElement('div'); h.textContent = title; h.style.marginBottom = '12px';
+  const inp = document.createElement('input');
+  inp.value = value; inp.maxLength = max; inp.autocomplete = 'off'; inp.spellcheck = false;
+  if (numeric) inp.inputMode = 'decimal';
+  inp.style.cssText = 'width:100%;box-sizing:border-box;font:22px Tiny5G,monospace;text-align:center;padding:8px;background:#111;color:#ffd23f;border:2px solid #54478a;outline:none;-webkit-user-select:text;user-select:text';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;margin-top:12px';
+  const mk = (label, bg, col, type) => { const b = document.createElement('button'); b.type = type; b.textContent = label; b.style.cssText = 'flex:1;font:18px Tiny5G,monospace;padding:10px;border:0;cursor:pointer;background:' + bg + ';color:' + col; return b; };
+  const no = mk('✕', '#444466', '#fff', 'button'), yes = mk('OK', '#ffd23f', '#222', 'submit');
+  no.onclick = closeModal;
+  box.onsubmit = e => { e.preventDefault(); const v = inp.value; closeModal(); done(v); };
+  row.append(no, yes); box.append(h, inp, row); d.append(box); document.body.append(d);
+  modal = d;
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+
+/* ---------- комната ---------- */
+function mpOpen() {
+  if (!NET) { showToast(M('appOnly')); return; }
+  state = 'mp';
+  if (!S.nick) askNick();
+}
+function askNick() { askText(M('nickAsk'), S.nick || '', NICK_MAX, false, v => { S.nick = cleanNick(v); save(); if (mp) mpSendMe(); }); }
+
+function mpNew(host) {
+  mp = { host, me: host ? 0 : -1, players: new Map(), mode: 'classic', phase: 'lobby', conns: new Map(), ips: [], connected: false,
+    seed: 1, T: 0, introT: 0, out: false, menu: false, emoOpen: false, sendT: 0, sup: 0, hop: 0, results: null, endT: -1, banner: '', joinAt: performance.now() };
+}
+const mpPlayer = (slot, nick, skin) => ({ slot, nick, skin, x: 75, y: -PH, vx: 0, vy: 0, g: 1, face: 1, fr: 2, alive: true, out: false, sup: 0, inv: 0, lives: 1, h: 0, coins: 0, dieT: 0,
+  tx: 75, ty: -PH, age: 0, got: false, emo: -1, emoT: 0 });
+
+function mpHost() {
+  mpNew(true);
+  mp.players.set(0, mpPlayer(0, myNick(), S.skin));
+  state = 'mplobby';
+  NET.netHost();
+  mpInfo();
+}
+function mpFind() { mpRooms = []; mpFindT = 0; state = 'mpfind'; NET.netFind(); }
+function mpJoin(ip, port) {
+  mpNew(false);
+  NET.netStopFind();
+  state = 'mplobby';
+  NET.netJoin(String(ip), port || 47778);
+}
+function mpLeave(msg) {
+  closeModal();
+  if (NET) { NET.netClose(); }
+  mp = null;
+  rng = Math.random;
+  if (state === 'play' || state === 'mpintro' || state === 'mpover') { unlockScreen(); setPalette(0, false); }
+  state = 'mp';
+  if (msg) showToast(msg);
+}
+const netTo = (id, o) => { if (NET) NET.netSend(id, JSON.stringify(o)); };
+/** хозяин — всем (кроме except), гость — хозяину */
+function netAll(o, except) {
+  if (!mp) return;
+  if (!mp.host) { netTo(0, o); return; }
+  const s = JSON.stringify(o);
+  for (const [id, slot] of mp.conns) if (slot >= 0 && id !== except) NET.netSend(id, s);
+}
+function mpInfo() { if (mp && mp.host) NET.netInfo(myNick(), mp.players.size, mp.phase !== 'lobby'); }
+const roster = () => Array.from(mp.players.values()).sort((a, b) => a.slot - b.slot).map(p => ({ slot: p.slot, nick: p.nick, skin: p.skin }));
+function sendLobby() { netAll({ t: 'lobby', players: roster(), mode: mp.mode }); mpInfo(); }
+function mpSendMe() {
+  if (!mp || mp.me < 0) return;
+  const p = mp.players.get(mp.me); if (p) { p.nick = myNick(); p.skin = S.skin; }
+  if (mp.host) sendLobby(); else netTo(0, { t: 'me', nick: myNick(), skin: S.skin });
+}
+function setRoster(list) {
+  const old = mp.players; mp.players = new Map();
+  for (const r of (Array.isArray(list) ? list : []).slice(0, MP_MAX)) {
+    const slot = r.slot | 0; if (slot < 0 || slot >= MP_MAX) continue;
+    const p = old.get(slot) || mpPlayer(slot);
+    p.nick = cleanNick(r.nick) || '?'; p.skin = okSkin(r.skin);
+    mp.players.set(slot, p);
+  }
+}
+
+function onNet(raw) {
+  let ev; try { ev = JSON.parse(raw); } catch (e) { return; }
+  if (ev.e === 'found') {
+    if (state !== 'mpfind') return;
+    let r = mpRooms.find(x => x.ip === ev.ip && x.port === ev.port);
+    if (!r) { if (mpRooms.length >= 4) return; r = { ip: ev.ip, port: ev.port }; mpRooms.push(r); sfx.coin(); }
+    r.name = cleanNick(ev.name) || '?'; r.n = ev.n | 0; r.busy = !!ev.busy; r.seen = performance.now();
+    return;
+  }
+  if (!mp) return;
+  if (ev.e === 'hosted') { mp.ips = ev.ips || []; return; }
+  if (ev.e === 'open') {
+    if (mp.host) mp.conns.set(ev.id, -1);
+    else { mp.connected = true; netTo(0, { t: 'hi', v: MP_VER, nick: myNick(), skin: S.skin }); }
+    return;
+  }
+  if (ev.e === 'close') {
+    if (mp.host) {
+      const slot = mp.conns.get(ev.id); mp.conns.delete(ev.id);
+      if (slot === undefined || slot < 0) return;
+      const p = mp.players.get(slot); if (!p) return;
+      showToast(M('left', p.nick));
+      mp.players.delete(slot);
+      if (mp.phase === 'lobby') sendLobby(); else { netAll({ t: 'gone', p: slot }); mpInfo(); }
+    } else mpLeave(mp.players.size ? M('closed') : M('fail'));
+    return;
+  }
+  if (ev.e === 'err') { mpLeave(M(mp.host ? 'netErr' : 'fail')); return; }
+  if (ev.e !== 'msg') return;
+  let m; try { m = JSON.parse(ev.d); } catch (e) { return; }
+  if (!m || typeof m !== 'object') return;
+  if (mp.host) hostMsg(ev.id, m); else clientMsg(m);
+}
+
+function hostMsg(id, m) {
+  const slot = mp.conns.get(id);
+  if (slot === undefined) return;
+  if (m.t === 'hi') {
+    if (slot >= 0) return;
+    const no = m.v !== MP_VER ? 'ver' : mp.phase !== 'lobby' ? 'busy' : mp.players.size >= MP_MAX ? 'full' : '';
+    if (no) { netTo(id, { t: 'no', why: no }); return; }
+    let s = 1; while (mp.players.has(s)) s++;
+    const p = mpPlayer(s, cleanNick(m.nick) || '?', okSkin(m.skin));
+    mp.players.set(s, p); mp.conns.set(id, s);
+    netTo(id, { t: 'welcome', slot: s });
+    sendLobby(); showToast(M('joined', p.nick)); sfx.safe(); vibrate(30);
+    return;
+  }
+  if (slot < 0) return;
+  const p = mp.players.get(slot); if (!p) return;
+  if (m.t === 'me') { p.nick = cleanNick(m.nick) || '?'; p.skin = okSkin(m.skin); sendLobby(); }
+  else if (m.t === 's' || m.t === 'ev') { m.p = slot; applyPeer(p, m); netAll(m, id); }
+}
+
+function clientMsg(m) {
+  switch (m.t) {
+    case 'no': mpLeave(M(m.why === 'full' ? 'full' : m.why === 'busy' ? 'busy' : 'ver')); break;
+    case 'welcome': mp.me = m.slot | 0; sfx.safe(); break;
+    case 'lobby':
+      setRoster(m.players); mp.mode = m.mode === 'chain' ? 'chain' : 'classic';
+      if (mp.phase !== 'lobby') { mp.phase = 'lobby'; unlockScreen(); setPalette(0, false); state = 'mplobby'; }
+      break;
+    case 'start': setRoster(m.players); mp.mode = m.mode === 'chain' ? 'chain' : 'classic'; mpBegin(m.seed >>> 0); break;
+    case 's': case 'ev': { const p = mp.players.get(m.p); if (p && m.p !== mp.me) applyPeer(p, m); break; }
+    case 'gone': { const p = mp.players.get(m.p); if (p) { showToast(M('left', p.nick)); mp.players.delete(m.p); } break; }
+    case 'end': mpFinish(m.list); break;
+  }
+}
+
+function applyPeer(p, m) {
+  if (m.t === 's') {
+    p.tx = num(m.x, p.tx); p.ty = num(m.y, p.ty); p.vx = num(m.vx); p.vy = num(m.vy); p.g = m.g === -1 ? -1 : 1;
+    p.face = m.f === -1 ? -1 : 1; p.fr = m.fr | 0; p.alive = !!m.al; p.sup = num(m.su); p.inv = num(m.iv); p.lives = m.lv | 0;
+    p.h = m.h | 0; p.coins = m.c | 0; p.age = 0;
+    if (m.o && !p.out) { p.out = true; p.dieT = num(m.dt); }
+    if (!p.got || Math.abs(p.tx - p.x) + Math.abs(p.ty - p.y) > 60) { p.got = true; p.x = p.tx; p.y = p.ty; }
+    if (!mp.host && typeof m.L === 'number' && isFinite(m.L)) mp.hostLava = m.L;
+  } else if (m.e === 'emo') { p.emo = m.k & 3; p.emoT = 2; sfx.click(); }
+  else if (m.e === 'die') { sfx.death(); const sk = SKINS[p.skin]; burst(p.x + 5, p.y + 5, 24, [sk.c.O, sk.c.D, sk.c.W], 130, 240); }
+  else if (m.e === 'resp' && mp.host) lavaY = Math.max(lavaY, num(m.y) + 170);
+}
+
+/* ---------- матч ---------- */
+function mpStart() {
+  if (!mp || !mp.host) return;
+  const seed = (Math.random() * 4294967295) >>> 0;
+  mp.phase = 'run';
+  netAll({ t: 'start', seed, mode: mp.mode, players: roster() });
+  mpInfo();
+  mpBegin(seed);
+}
+function mpBegin(seed) {
+  closeModal();
+  mp.phase = 'intro'; mp.seed = seed; mp.introT = 0; mp.flags = {}; mp.results = null;
+  mp.out = false; mp.menu = false; mp.emoOpen = false; mp.endT = -1; mp.banner = ''; mp.sup = 0; mp.hop = 0; mp.hostLava = null; mp.sendT = 0;
+  for (const p of mp.players.values()) Object.assign(p, mpPlayer(p.slot, p.nick, p.skin), { lives: mp.mode === 'chain' ? 3 : 1 });
+  toast.until = 0;
+  state = 'mpintro';
+}
+function mpRunStart() {
+  mp.phase = 'run';
+  startRun();                                   // генерирует башню из общего зерна
+  const n = Array.from(mp.players.keys()).sort();
+  const idx = Math.max(0, n.indexOf(mp.me));
+  player.x = 80 - PW / 2 + (idx - (n.length - 1) / 2) * 18;
+  run.lives = mp.mode === 'chain' ? 3 : 1;
+  for (const p of mp.players.values()) { p.x = p.tx = 80 - PW / 2 + (n.indexOf(p.slot) - (n.length - 1) / 2) * 18; p.y = p.ty = -PH; p.sup = 100; }
+  mp.T = -3; mp.beep = 4; irisOpen = 0;
+}
+
+/** живые участники цепи по порядку мест */
+function linked() {
+  const L = [];
+  for (const p of mp.players.values()) {
+    if (p.slot === mp.me) { if (!mp.out && player.alive) L.push({ slot: p.slot, x: player.x, y: player.y, sup: mp.sup, me: true }); }
+    else if (!p.out && p.alive) L.push({ slot: p.slot, x: p.x, y: p.y, sup: p.sup, me: false });
+  }
+  return L.sort((a, b) => a.slot - b.slot);
+}
+
+/** Цепь: каждый двигает только своего кота. Кто стоит на блоке — держит, кто в воздухе — висит. */
+function chainStep(dt) {
+  const p = player;
+  const grounded = p.onGround && p.vy * p.g > -60;
+  const jumping = p.vy * p.g < -100;
+  const base = grounded ? (keys.down ? 110 : 100) : 0;
+  let sup = base, hanging = false;
+  mp.hop -= dt;
+  const L = linked(), i = L.findIndex(o => o.me);
+  if (i >= 0 && p.inv <= 0.6) {
+    const near = [L[i - 1], L[i + 1]].filter(Boolean).sort((a, b) => a.sup - b.sup);
+    for (const n of near) {
+      const dx = n.x - p.x, dy = n.y - p.y, d = Math.hypot(dx, dy);
+      const hung = !grounded && n.sup > 10 && dy * p.g < -4 && d > ROPE - 4;
+      if (hung) { sup = Math.max(sup, n.sup - 10); hanging = true; }
+      if (d <= ROPE || d > ROPE * 6) continue;
+      const mine = Math.max(base, hung ? n.sup - 10 : 0);
+      let w = mine > n.sup ? (d > ROPE * 1.5 ? 0.3 : 0) : mine < n.sup ? 1 : 0.5;
+      if (jumping) w = Math.min(w, 0.25);
+      const ux = dx / d, uy = dy / d, ex = Math.min(d - ROPE, 6);
+      const away = -(p.vx * ux + p.vy * uy);
+      if (w > 0) { moveAxis('x', ux * ex * w); moveAxis('y', uy * ex * w); }
+      if (away > 0 && !(jumping && w < 0.3)) { p.vx += ux * away; p.vy += uy * away; }
+      if (w >= 0.5 && away > 60 && mp.clink !== true) { mp.clink = true; tone(1400, 700, 0.05, 'square', 0.025); }
+      if (d <= ROPE + 0.5) mp.clink = false;
+    }
+  }
+  mp.sup = sup;
+  if (hanging && p.jumpBuf > 0 && p.coyoteG <= 0 && p.coyoteW <= 0 && mp.hop <= 0) {      // рывок вверх по цепи
+    p.vy = -p.g * JUMP * 0.95; p.jumpBuf = 0; p.cut = false; mp.hop = 0.5; p.sqy = 1.4; p.sqx = 0.72; sfx.jump();
+  }
+}
+
+function alivePeers() { return Array.from(mp.players.values()).filter(p => p.slot !== mp.me && !p.out); }
+
+function mpDied() {
+  netAll({ t: 'ev', e: 'die', p: mp.me });
+  if (run.lives <= 0) {
+    mp.out = true; mp.dieT = Math.max(0, mp.T); run.over = 0; run.respawn = 0; mp.sup = 0;
+    showToast(M('out'));
+  } else run.respawn = 1.4;
+  mp.sendT = 0;
+}
+function mpRespawn() {
+  const z = run.cp;
+  let to = null;
+  for (const p of alivePeers()) if (p.alive && p.sup >= 100 && p.y + PH < lavaY - 30 && (!to || p.y < to.y)) to = p;     // рядом с другом, стоящим на блоке
+  const x = to ? to.x : Math.max(z.x0, Math.min(z.x1 - PW, z.rx + (mp.me - 1.5) * 9)), y = to ? to.y : z.y - PH - 0.2;
+  Object.assign(player, { x, y, vx: 0, vy: 0, g: 1, alive: true, inv: 1.8, flipT: 0, onGround: true, wall: 0, jumpBuf: 0 });
+  if (mp.host) lavaY = Math.max(lavaY, y + 170); else netTo(0, { t: 'ev', e: 'resp', y });
+  addFloater(x, y - 6, T('life'), '#ff6b8a');
+}
+
+function mpCheckpoints() {
+  const r = run;
+  for (const z of zones) {
+    if (z.got) continue;
+    let who = !mp.out && player.alive && player.y + PH < z.y - 2;
+    if (!who && mp.mode === 'chain') who = alivePeers().some(p => p.got && p.alive && p.y + PH < z.y - 2);
+    if (!who) continue;
+    z.got = true; r.cp = z; r.cpCount++;
+    if (!mp.out) {
+      r.coins += 5; S.coins += 5;
+      if (mp.mode === 'chain' && r.lives < 3) r.lives++;
+      sfx.safe(); vibrate(30); showToast(T('saveZone', 5)); save();
+    }
+    burst(z.rx + 5, z.y - 6, 24, ['#5ff0b0', '#ffffff', '#ffd23f'], 120, 100);
+    flash = 0.15; flashCol = '#5ff0b0';
+  }
+}
+
+/** лавой управляет хозяин: у всех она на одной высоте */
+function mpLava(dt) {
+  if (!mp.host) {
+    if (mp.hostLava !== null) lavaY += (mp.hostLava - lavaY) * Math.min(1, dt * 8);
+    return;
+  }
+  let top = 0, resting = true, any = false;
+  for (const p of mp.players.values()) {
+    const me = p.slot === mp.me;
+    if (me ? mp.out : p.out) continue;
+    any = true;
+    const y = me ? player.y : p.y, h = me ? run.maxH : p.h;
+    top = Math.max(top, h);
+    if (!(y > run.cp.y - 95 && y < run.cp.y + 14)) resting = false;
+  }
+  if (!any) return;
+  const speed = 11 + Math.min(26, top * 0.11);
+  if (mp.mode === 'chain') { if (!resting) lavaY -= speed * 0.8 * dt * (mp.T < 6 ? 0.4 : 1); }
+  else {
+    lavaY -= (speed + Math.min(14, mp.T * 0.05)) * dt * (mp.T < 6 ? 0.4 : 1);       // в классике отсидеться нельзя
+    lavaY = Math.min(lavaY, -top * PXM + 620);
+  }
+}
+
+function mpSendState(dt) {
+  mp.sendT -= dt;
+  if (mp.sendT > 0) return;
+  mp.sendT = 1 / 30;
+  const p = player, me = mp.players.get(mp.me); if (!me) return;
+  const fr = p.onGround ? [0, 2, 1, 2][Math.floor(p.anim) % 4] : (p.wall ? 1 : (p.vy * p.g < 0 ? 3 : 4));
+  const m = { t: 's', p: mp.me, x: +p.x.toFixed(1), y: +p.y.toFixed(1), vx: Math.round(p.vx), vy: Math.round(p.vy), g: p.g, f: p.face, fr,
+    al: p.alive && !mp.out ? 1 : 0, su: mp.sup, iv: +Math.max(0, p.inv).toFixed(1), lv: run.lives, h: run.maxH, c: run.coins };
+  if (mp.out) { m.o = 1; m.dt = +mp.dieT.toFixed(2); }
+  if (mp.host) m.L = +lavaY.toFixed(1);
+  netAll(m);
+}
+
+function mpHostCheck(dt) {
+  if (!mp.host || mp.T < 0) return;
+  for (const q of alivePeers()) if (q.age > 15) { q.out = true; q.alive = false; q.dieT = Math.max(0, mp.T - 15); }   // игрок «завис» (свернул игру)
+  const all = Array.from(mp.players.values());
+  const alive = all.filter(p => p.slot === mp.me ? !mp.out : !p.out);
+  if (mp.mode === 'classic' && all.length > 1 && alive.length === 1 && mp.endT < 0) mp.endT = 6;       // победитель определён
+  if (mp.endT > 0) mp.endT -= dt;
+  if (alive.length === 0 && (mp.endT < 0 || mp.endT > 1.6)) mp.endT = 1.6;
+  if (mp.endT >= 0 && mp.endT <= 0.02) {
+    const list = all.map(p => {
+      const me = p.slot === mp.me, out = me ? mp.out : p.out;
+      return { slot: p.slot, nick: p.nick, skin: p.skin, time: +(out ? (me ? mp.dieT : p.dieT) : mp.T).toFixed(1), h: me ? run.maxH : p.h, coins: me ? run.coins : p.coins, live: !out };
+    });
+    list.sort((a, b) => mp.mode === 'classic' ? (b.live - a.live) || (b.time - a.time) || (b.h - a.h) : (b.h - a.h) || (b.coins - a.coins));
+    netAll({ t: 'end', list });
+    mpFinish(list);
+  }
+}
+function mpFinish(list) {
+  if (!mp || mp.phase === 'over') return;
+  mp.phase = 'over'; mp.menu = false;
+  mp.results = (Array.isArray(list) ? list : []).slice(0, MP_MAX).map(r => ({ slot: (r.slot | 0) & 3, nick: cleanNick(r.nick) || '?', skin: okSkin(r.skin), time: num(r.time), h: r.h | 0, coins: r.coins | 0 }));
+  state = 'mpover'; unlockScreen(); sfx.safe(); save();
+}
+
+function mpPlay(dt) {
+  const r = run, p = player;
+  mp.T += dt;
+  for (const q of mp.players.values()) {
+    if (q.emoT > 0) q.emoT -= dt;
+    if (q.slot === mp.me) continue;
+    q.age += dt;
+    const a = Math.min(q.age, 0.12), k = Math.min(1, dt * 20);
+    q.x += (q.tx + (q.sup >= 100 || !q.alive ? 0 : q.vx * a) - q.x) * k;
+    q.y += (q.ty + (q.sup >= 100 || !q.alive ? 0 : q.vy * a) - q.y) * k;
+  }
+  if (mp.T < 0) {                                   // отсчёт 3-2-1
+    const s = Math.ceil(-mp.T); if (s < mp.beep) { mp.beep = s; tone(520, 520, 0.12, 'square', 0.05); }
+    keys.jumpPressed = false; updateCamera(dt); mpSendState(dt); return;
+  }
+  if (mp.beep > 0) { mp.beep = 0; tone(880, 1100, 0.25, 'square', 0.06); vibrate(40); }
+  r.time = mp.T;
+  if (p.inv > 0) p.inv -= dt;
+  if (mp.menu) { keys.left = keys.right = keys.down = keys.jumpHeld = keys.jumpPressed = false; }
+
+  if (mp.out) {                                     // зритель: камера за лидером
+    p.alive = false; keys.jumpPressed = false;
+    let top = null; for (const q of alivePeers()) if (!top || q.y < top.y) top = q;
+    if (top) { p.x = top.x; p.y += (top.y - p.y) * Math.min(1, dt * 6); p.g = 1; }
+  } else if (r.respawn > 0) {
+    r.respawn -= dt;
+    if (r.respawn <= 0) mpRespawn();
+  } else {
+    stepPlayer(dt);
+    if (mp.mode === 'chain') chainStep(dt);
+    hazards();
+    pickCoins();
+  }
+  worldStep(dt);
+  for (const q of alivePeers()) {                   // под другом тоже крошатся блоки
+    if (!q.got || q.sup < 100) continue;
+    const b = nearSolid({ x: q.x + 1, y: q.g === 1 ? q.y + PH : q.y - 1.5, w: PW - 2, h: 1.5 });
+    if (b && b.type === 'crumble' && b.t === 0) b.t = 0.55;
+  }
+  mpCheckpoints();
+  if (!mp.out) trackHeight(); 
+  else { const want = BIOME_ORDER[Math.floor(Math.max(0, -p.y / PXM) / 50) % BIOME_ORDER.length]; if (want !== palIdx) setPalette(want, false); }
+  mpLava(dt);
+  if (!mp.out && p.alive && p.y + PH > lavaY + 2 && p.inv <= 0) die('lava');
+  skinFx(dt);
+  ensureGen();
+  updateCamera(dt);
+  mpSendState(dt);
+  mpHostCheck(dt);
+}
+
+function mpEmote(k) {
+  const me = mp.players.get(mp.me); if (!me || me.emoT > 0.8) return;
+  me.emo = k; me.emoT = 2; mp.emoOpen = false;
+  netAll({ t: 'ev', e: 'emo', k, p: mp.me });
+}
+
+/* ---------- кнопки ---------- */
+function mpLayout(L) {
+  switch (state) {
+    case 'mp':
+      L.push({ id: 'mp:skin-1', x: 30, y: 62, w: 24, h: 24, label: '<', size: 12 });
+      L.push({ id: 'mp:skin1', x: 126, y: 62, w: 24, h: 24, label: '>', size: 12 });
+      L.push({ id: 'mp:nick', x: 30, y: 100, w: 120, h: 22, label: M('nick') + ': ' + myNick(), size: 9 });
+      L.push({ id: 'mp:host', x: 8, y: 136, w: 164, h: 30, label: M('host'), primary: true, size: 11 });
+      L.push({ id: 'mp:find', x: 8, y: 174, w: 164, h: 28, label: M('find'), size: 11 });
+      L.push({ id: 'mp:menu', x: 45, y: 282, w: 90, h: 22, label: T('back'), size: 10 });
+      break;
+    case 'mpfind':
+      mpRooms.forEach((r, i) => L.push({ id: 'mp:room' + i, x: 12, y: 60 + i * 34, w: 156, h: 28, label: r.name + '  ' + r.n + '/' + MP_MAX, size: 11, primary: !r.busy && r.n < MP_MAX, disabled: r.busy || r.n >= MP_MAX }));
+      L.push({ id: 'mp:ip', x: 20, y: 250, w: 140, h: 24, label: M('ip'), size: 10 });
+      L.push({ id: 'mp:open', x: 45, y: 282, w: 90, h: 22, label: T('back'), size: 10 });
+      break;
+    case 'mplobby':
+      if (mp.host) {
+        L.push({ id: 'mp:mode', x: 20, y: 184, w: 140, h: 24, label: '< ' + M(mp.mode) + ' >', size: 11 });
+        L.push({ id: 'mp:start', x: 20, y: 242, w: 140, h: 30, label: M('start'), primary: true, size: 13 });
+      }
+      L.push({ id: 'mp:leave', x: 45, y: 282, w: 90, h: 22, label: M('leave'), size: 10 });
+      break;
+    case 'play':
+      if (mp.menu) {
+        L.push({ id: 'mp:cont', x: 20, y: 130 + UO, w: 140, h: 30, label: M('cont'), primary: true, size: 12 });
+        L.push({ id: 'mp:leave', x: 20, y: 170 + UO, w: 140, h: 24, label: M('leave'), size: 11 });
+        break;
+      }
+      L.push({ id: 'mp:pause', x: 154, y: 0, w: 26, h: 18, hidden: true });
+      L.push({ id: 'mp:emo', x: 132, y: 0, w: 22, h: 18, hidden: true });
+      if (mp.emoOpen) M('emotes').forEach((s, i) => L.push({ id: 'mp:e' + i, x: 112, y: 22 + i * 21, w: 64, h: 18, label: s, size: 9 }));
+      break;
+    case 'mpover':
+      if (mp.host) {
+        L.push({ id: 'mp:start', x: 20, y: 232, w: 140, h: 28, label: M('again'), primary: true, size: 12 });
+        L.push({ id: 'mp:lobby', x: 20, y: 266, w: 68, h: 22, label: M('lobby'), size: 8 });
+        L.push({ id: 'mp:leave', x: 92, y: 266, w: 68, h: 22, label: M('leave'), size: 8 });
+      } else L.push({ id: 'mp:leave', x: 45, y: 266, w: 90, h: 22, label: M('leave'), size: 10 });
+      break;
+  }
+}
+function mpCycleSkin(d) {
+  const own = S.owned.slice().sort((a, b) => a - b);
+  S.skin = own[(own.indexOf(S.skin) + d + own.length) % own.length]; save();
+  if (own.length < 2) showToast(T('skinPick'));
+}
+function mpAct(id) {
+  const k = id.slice(3);
+  if (k === 'open') { if (NET) NET.netStopFind(); if (mp) mpLeave(); else mpOpen(); }
+  else if (k === 'menu') goMenu();
+  else if (k === 'nick') askNick();
+  else if (k === 'skin-1') mpCycleSkin(-1);
+  else if (k === 'skin1') mpCycleSkin(1);
+  else if (k === 'host') mpHost();
+  else if (k === 'find') mpFind();
+  else if (k === 'ip') askText(M('ipAsk'), S.lastIp || '192.168.43.1', 15, true, v => {
+    v = v.trim().replace(/,/g, '.');
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(v)) { showToast(M('fail')); return; }
+    S.lastIp = v; save(); mpJoin(v);
+  });
+  else if (k.startsWith('room')) { const r = mpRooms[+k.slice(4)]; if (r) mpJoin(r.ip, r.port); }
+  else if (!mp) return;
+  else if (k === 'mode') { mp.mode = mp.mode === 'classic' ? 'chain' : 'classic'; sendLobby(); }
+  else if (k === 'start') mpStart();
+  else if (k === 'lobby') { mp.phase = 'lobby'; state = 'mplobby'; setPalette(0, false); sendLobby(); }
+  else if (k === 'leave') mpLeave();
+  else if (k === 'cont') mp.menu = false;
+  else if (k === 'pause') { mp.menu = true; mp.emoOpen = false; keys.left = keys.right = keys.down = keys.jumpHeld = false; touchHolds = {}; }
+  else if (k === 'emo') mp.emoOpen = !mp.emoOpen;
+  else if (k[0] === 'e') mpEmote(+k.slice(1));
+}
+function mpBack() {
+  if (modal) { closeModal(); return true; }
+  if (state === 'mp') goMenu();
+  else if (state === 'mpfind') { NET.netStopFind(); state = 'mp'; }
+  else if (state === 'mplobby' || state === 'mpover') mpLeave();
+  else if (state === 'play' && mp) mp.menu = !mp.menu;
+  else if (state !== 'mpintro') return false;
+  return true;
+}
+
+/* ---------- отрисовка ---------- */
+function smallText(str, cx, y, color, bg) {
+  const s = textSpriteN(String(str), 8, color), x = Math.max(1, Math.min(W - s.width - 1, Math.round(cx - s.width / 2)));
+  if (bg !== false) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 1, y - 1, s.width + 2, s.height); }
+  ctx.drawImage(s, x, y);
+}
+function wrapSmall(str, cx, y, maxW, color) {
+  const lines = [''];
+  for (const w of String(str).split(' ')) {
+    const t = (lines[lines.length - 1] + ' ' + w).trim();
+    if (lines[lines.length - 1] && textSpriteN(t, 8, color).width > maxW) lines.push(w); else lines[lines.length - 1] = t;
+  }
+  lines.forEach((l, i) => smallText(l, cx, y + i * 10, color, false));
+}
+function crown(x, y) {
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 3, y + 2, 7, 2); ctx.fillRect(x - 3, y, 1, 2); ctx.fillRect(x, y - 1, 1, 3); ctx.fillRect(x + 3, y, 1, 2);
+  ctx.fillStyle = '#ff4f6d'; ctx.fillRect(x, y + 2, 1, 1);
+}
+function drawChain(a, b) {
+  const x0 = a.x + 5, y0 = sy(a.y + 6), x1 = b.x + 5, y1 = sy(b.y + 6);
+  const d = Math.hypot(x1 - x0, y1 - y0), sag = Math.max(0, ROPE - d) * 0.55, taut = d > ROPE - 2;
+  const n = Math.max(3, Math.min(30, Math.round(Math.max(d, ROPE) / 3.2)));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t + Math.sin(Math.PI * t) * sag);
+    ctx.fillStyle = '#1a1a28'; ctx.fillRect(x - 1, y - 1, 3, 3);
+    ctx.fillStyle = taut ? '#ffe9a8' : (i & 1 ? '#c9d0e0' : '#8a93a8'); ctx.fillRect(x, y, i & 1 ? 2 : 1, i & 1 ? 1 : 2);
+  }
+}
+/** цепи и чужие коты — рисуются под своим */
+function mpDrawPeers() {
+  if (mp.mode === 'chain') { const L = linked(); for (let i = 1; i < L.length; i++) drawChain(L[i - 1], L[i]); }
+  for (const q of alivePeers()) {
+    if (!q.alive || (q.inv > 0 && Math.floor(tick * 14) % 2)) continue;
+    drawPlayerAt({ x: q.x, y: q.y, face: q.face, sqx: 1, sqy: 1 }, q.fr, 1, { gv: q.g, wr: 0, tilt: 0, bob: 0 }, q.skin);
+  }
+}
+/** ники, корона лидера, реплики и стрелки на тех, кого не видно */
+function mpDrawTags() {
+  const items = [];
+  for (const q of mp.players.values()) {
+    const me = q.slot === mp.me;
+    if (me ? (mp.out || !player.alive) : (q.out || !q.alive || !q.got)) continue;
+    items.push({ q, x: (me ? player.x : q.x) + 5, y: me ? player.y : q.y, g: me ? player.g : q.g });
+  }
+  let lead = null; if (mp.players.size > 1 && mp.T > 1) for (const it of items) if (!lead || it.y < lead.y - 4) lead = it;
+  let up = 0, down = 0;
+  for (const it of items) {
+    const q = it.q, col = PCOL[q.slot], s = sy(it.y);
+    if (s < 14 || s > H - 6) {
+      const top = s < 14, y = top ? 30 + (up++) * 11 : H - 70 - (down++) * 11;
+      const dm = Math.round(Math.abs(it.y - player.y) / PXM);
+      ctx.fillStyle = col;
+      for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(it.x) - i, (top ? y - 5 + i : y + 12 - i), i * 2 + 1, 1);
+      smallText(q.nick + ' ' + dm + T('m'), it.x, y, col);
+      continue;
+    }
+    const ty = it.g === 1 ? s - 13 : s + 18;
+    smallText(q.nick, it.x, ty, col);
+    if (lead === it) crown(Math.round(it.x), ty - 6);
+    if (q.emoT > 0 && q.emo >= 0) {
+      const t = textSpriteN(M('emotes')[q.emo], 8, '#1a1a28'), bx = Math.max(1, Math.min(W - t.width - 3, Math.round(it.x - t.width / 2))), by = ty - (lead === it ? 17 : 12);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - 2, by - 1, t.width + 4, t.height); ctx.fillRect(Math.round(it.x) - 1, by - 1 + t.height, 3, 2);
+      ctx.drawImage(t, bx, by);
+    }
+  }
+}
+function mpDrawHud() {
+  ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(0, 0, W, 18);
+  drawText(run.maxH + ' ' + T('m'), 4, 3, 10, '#ffffff', 'left');
+  const max = mp.mode === 'chain' ? 3 : 1;
+  for (let i = 0; i < max; i++) drawHeart(52 + i * 9, 6, i < run.lives);
+  drawCoinIcon(84, 5); drawText(String(run.coins), 95, 3, 10, '#ffd23f', 'left');
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(163, 4, 3, 9); ctx.fillRect(169, 4, 3, 9);
+  // реплики: «облачко»
+  ctx.fillRect(137, 4, 12, 7); ctx.fillRect(139, 11, 3, 2);
+  ctx.fillStyle = '#1a1a28'; ctx.fillRect(139, 7, 2, 1); ctx.fillRect(142, 7, 2, 1); ctx.fillRect(145, 7, 2, 1);
+  // команда: точки живых
+  const list = Array.from(mp.players.values()).sort((a, b) => a.slot - b.slot);
+  list.forEach((q, i) => {
+    const out = q.slot === mp.me ? mp.out : q.out;
+    ctx.fillStyle = out ? '#55556a' : PCOL[q.slot]; ctx.fillRect(4 + i * 7, 20, 5, 3);
+  });
+  if (player.flipT > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(20, 25, SW, 5);
+    ctx.fillStyle = '#c15bff'; ctx.fillRect(21, 26, Math.round((SW - 2) * player.flipT / FLIP_TIME), 3);
+  }
+  const dist = lavaY - (player.y + PH);
+  if (dist < 120 && player.alive) {
+    ctx.fillStyle = 'rgba(255,40,20,' + ((1 - Math.max(0, dist) / 120) * 0.28 * (0.7 + 0.3 * Math.sin(tick * 10))) + ')';
+    ctx.fillRect(0, H - 90, W, 90);
+  }
+  if (mp.T < 0) drawText(String(Math.ceil(-mp.T)), W / 2, H / 2 - 60, 30, '#ffd23f', 'center');
+  else if (mp.T < 0.8) drawText(M('go'), W / 2, H / 2 - 60, 24, '#5ff0b0', 'center');
+  if (mp.out) smallText(M('out'), W / 2, 36, '#ff8a9a');
+  const alive = list.filter(q => q.slot === mp.me ? !mp.out : !q.out);
+  if (mp.mode === 'classic' && list.length > 1 && alive.length === 1) drawText(M('winner', alive[0].nick), W / 2, 48, 11, '#ffd23f', 'center');
+  if (mp.menu) { dim(0.6); drawText(M('mp'), W / 2, 80 + UO, 14, '#ffffff', 'center'); }
+}
+function miniCat(cx, footY, skin, scale, frame, flip) { drawCat(Math.round(cx - 6 * scale), Math.round(footY - 12 * scale), skin, scale, !!flip, false, frame === undefined ? 2 : frame); }
+
+function mpDrawScreen() {
+  if (state === 'mp') {
+    dim(0.7); drawHeader(M('mp'));
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(66, 40, 48, 52);
+    smallText(myNick(), W / 2, 45, PCOL[0]);
+    miniCat(W / 2, 86, S.skin, 2);
+    wrapSmall(M('hint'), W / 2, 214, 164, '#b9b9e0');
+  } else if (state === 'mpfind') {
+    dim(0.7); drawHeader(M('find'));
+    drawText(M('searching') + '.'.repeat(1 + Math.floor(tick * 3) % 3), W / 2, 34, 10, '#ffd23f', 'center');
+    if (!mpRooms.length) {
+      wrapSmall(M('none'), W / 2, 120, 160, '#b9b9e0');
+      for (let i = 0; i < 3; i++) { const r = ((tick * 0.6 + i / 3) % 1) * 30; ctx.strokeStyle = 'rgba(95,240,176,' + (1 - r / 30) + ')'; ctx.strokeRect(90.5 - r, 190.5 - r, r * 2, r * 2); }
+    }
+  } else if (state === 'mplobby') {
+    dim(0.7); drawHeader(M('room') + '  ' + mp.players.size + '/' + MP_MAX);
+    if (!mp.host && mp.me < 0) { drawText(M('connecting'), W / 2, 120, 10, '#ffffff', 'center'); return; }
+    for (let s = 0; s < MP_MAX; s++) {
+      const x = 10 + (s % 2) * 82, y = 28 + Math.floor(s / 2) * 68, q = mp.players.get(s);
+      ctx.fillStyle = q ? '#2a2a44' : 'rgba(42,42,68,0.45)'; ctx.fillRect(x, y, 78, 62);
+      ctx.fillStyle = q ? PCOL[s] : '#55556a'; ctx.fillRect(x, y, 78, 2);
+      if (q) {
+        const hop = Math.max(0, Math.sin(tick * 3 + s * 1.7)) * 3;
+        smallText(q.nick, x + 39, y + 6, PCOL[s], false);
+        miniCat(x + 39, y + 44 - Math.round(hop), q.skin, 2, hop > 1 ? 3 : 2, s % 2);
+        smallText(s === mp.me ? M('you') : s === 0 ? M('boss') : ' ', x + 39, y + 50, '#8f8fb8', false);
+      } else smallText(M('empty'), x + 39, y + 28, '#6a6a90', false);
+    }
+    if (!mp.host) drawText(M(mp.mode), W / 2, 190, 11, '#ffd23f', 'center');
+    wrapSmall(M(mp.mode + 'Info'), W / 2, 214, 170, '#ffffff');
+    if (!mp.host) drawText(M('wait'), W / 2, 252, 9, '#5ff0b0', 'center');
+    else if (mp.ips.length) smallText('IP: ' + mp.ips[0], W / 2, 273, '#8f8fb8', false);
+  } else if (state === 'mpover') {
+    dim(0.75);
+    const R = mp.results || [];
+    drawText(M('results'), W / 2, 12, 16, '#ffd23f', 'center');
+    if (mp.mode === 'classic') { if (R[0] && R.length > 1) drawText(M('winner', R[0].nick), W / 2, 34, 10, '#ffffff', 'center'); }
+    else drawText(M('team', Math.max(0, ...R.map(r => r.h))), W / 2, 34, 10, '#ffffff', 'center');
+    // пьедестал
+    const pos = [[90, 100, '#ffd23f'], [42, 112, '#c9d0e0'], [138, 120, '#c98a4a'], [90, 0, '#55556a']];
+    for (let i = 0; i < Math.min(3, R.length); i++) {
+      const [x, y, c] = pos[i];
+      ctx.fillStyle = c; ctx.fillRect(x - 20, y, 40, 134 - y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 20, y + 3, 40, 131 - y);
+      drawText(String(i + 1), x, y + 6, 11, c, 'center');
+      const hop = i === 0 ? Math.round(Math.abs(Math.sin(tick * 5)) * 6) : 0;
+      miniCat(x, y - hop, R[i].skin, 2, hop > 2 ? 3 : 2);
+      if (i === 0) crown(x, y - hop - 32);
+    }
+    R.forEach((r, i) => {
+      const y = 146 + i * 20;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(8, y - 3, 164, 17);
+      ctx.fillStyle = PCOL[r.slot]; ctx.fillRect(8, y - 3, 3, 17);
+      drawText((i + 1) + '. ' + r.nick, 15, y, 9, PCOL[r.slot], 'left', false, 84, true);
+      drawText(mp.mode === 'classic' ? Math.round(r.time) + M('sec') + ' ' + r.h + T('m') : r.h + T('m') + ' ' + r.coins + '$', 169, y, 9, '#ffffff', 'right', false, 70, true);
+    });
+    if (!mp.host) drawText(M('wait'), W / 2, 244, 9, '#5ff0b0', 'center');
+  }
+}
+
+/* ---------- сцена: все коты идут в замок ---------- */
+const enterAt = i => 2.0 + i * 0.4;
+function updateMpIntro(dt) {
+  mp.introT += dt;
+  const t = mp.introT, n = mp.players.size;
+  const once = (name, at, fn) => { if (t >= at && !mp.flags[name]) { mp.flags[name] = true; fn(); } };
+  once('gate', 1.1, () => sfx.creak());
+  for (let i = 0; i < n; i++) once('in' + i, enterAt(i), () => { sfx.jump(); });
+  once('shut', enterAt(n) + 0.45, () => { sfx.land(); noise(0.18, 0.09); if (S.shake) shake = 0.22; vibrate(40); });
+  once('fan', enterAt(n) + 0.7, () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, 0.14, 'square', 0.045), i * 110)); });
+  if (t >= enterAt(n) + 1.9) mpRunStart();
+}
+function mpDrawCastle() {
+  if (!sceneBack) buildScene();
+  const t = mp.introT, n = mp.players.size, gy = Math.round(H * 0.68), cx = 90;
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  R(0, 0, W, H, '#0a0720');
+  ctx.drawImage(sceneBack, 0, gy - 104 - 400);
+  for (let i = 0; i < 60; i++) { const a = 0.35 + 0.65 * Math.abs(Math.sin(tick * (1 + shash(i + 3)) + i)); R(Math.floor(shash(i) * W), Math.floor(shash(i + 7) * (gy - 90)), 1, 1, 'rgba(255,255,255,' + a + ')'); }
+  const shutAt = enterAt(n) + 0.25, lit = clamp01((t - shutAt - 0.3) / 0.5);
+  const bricks = (x, y, w, h) => {
+    R(x, y, w, h, '#4a3f6e');
+    for (let j = 0; j < h; j += 6) { R(x, y + j, w, 1, '#362d54'); for (let i = ((j / 6) & 1) ? 3 : 8; i < w; i += 10) R(x + i, y + j + 1, 1, Math.min(5, h - j - 1), '#362d54'); }
+    R(x, y, 2, h, '#6a5c98'); R(x + w - 3, y, 3, h, '#2a2244');
+  };
+  const teeth = (x, y, w) => { for (let i = 0; i < w - 3; i += 8) { R(x + i, y - 6, 5, 6, '#4a3f6e'); R(x + i, y - 6, 5, 1, '#8a7cb8'); } };
+  const roof = (x, w, y, hgt) => {
+    for (let j = 0; j < hgt; j++) { const hw = Math.round((w / 2 + 3) * (j + 1) / hgt); R(x + w / 2 - hw, y - hgt + j, hw * 2, 1, j % 4 === 3 ? '#7a1f38' : '#b0283e'); R(x + w / 2 - hw, y - hgt + j, 2, 1, '#e0506a'); }
+    R(x + w / 2 - 1, y - hgt - 12, 1, 12, '#c9d0e0');
+    for (let i = 0; i < 9; i++) R(x + w / 2 + i, y - hgt - 12 + Math.round(Math.sin(tick * 6 - i * 0.7) * 1.2), 1, 5 - (i >> 2), '#ffd23f');
+  };
+  const win = (x, y, on) => {
+    R(x - 4, y - 1, 8, 13, '#2a2244'); R(x - 3, y - 3, 6, 2, '#2a2244'); R(x - 3, y, 6, 11, '#0f0a1e'); R(x - 2, y - 2, 4, 2, '#0f0a1e');
+    if (on > 0) { R(x - 3, y, 6, 11, 'rgba(255,207,107,' + on + ')'); R(x - 2, y - 2, 4, 2, 'rgba(255,207,107,' + on + ')'); ctx.globalAlpha = 0.15 * on; disc(ctx, x, y + 5, 10, '#ffcf6b'); ctx.globalAlpha = 1; }
+    R(x, y - 2, 1, 13, '#362d54');
+  };
+  // стены и башни
+  bricks(38, gy - 72, 104, 72); teeth(40, gy - 72, 104);
+  bricks(62, gy - 108, 56, 40); teeth(63, gy - 108, 56); roof(72, 36, gy - 112, 26);
+  [[12, 0], [138, 1]].forEach(([x, k]) => { bricks(x, gy - 112, 30, 112); R(x - 3, gy - 114, 36, 5, '#5a4d84'); roof(x, 30, gy - 114, 34); win(x + 15, gy - 94, lit); win(x + 15, gy - 60, clamp01(lit * 1.5 - 0.5)); });
+  win(76, gy - 96, clamp01(lit * 2 - 0.6)); win(90, gy - 96, lit); win(104, gy - 96, clamp01(lit * 2 - 1));
+  [50, 130].forEach(x => { R(x - 4, gy - 62, 9, 22, '#b0283e'); R(x - 4, gy - 62, 9, 2, '#ffd23f'); R(x - 1, gy - 56, 3, 7, '#ffd23f'); R(x - 4, gy - 40, 3, 3, '#b0283e'); R(x + 2, gy - 40, 3, 3, '#b0283e'); });
+  // ворота с решёткой
+  const gw = 20, gh = 44;
+  const hwAt = r => r >= gw ? gw : Math.sqrt(gw * gw - (gw - r - 0.5) * (gw - r - 0.5));
+  for (let r = -3; r < gh; r++) { const hw = Math.round(hwAt(Math.max(0, r))) + 4; R(cx - hw, gy - gh + r, hw * 2, 1, '#6a5c98'); }
+  const open = clamp01((t - 1.1) / 0.6) * (1 - Math.pow(clamp01((t - shutAt) / 0.2), 2));
+  for (let r = 0; r < gh; r++) { const hw = Math.round(hwAt(r)); R(cx - hw, gy - gh + r, hw * 2, 1, r < 14 ? '#ffe9b0' : r < 30 ? '#ffc670' : '#e8934a'); }
+  const lift = Math.round(open * (gh - 6));
+  for (let r = 0; r < gh - lift; r++) {
+    const hw = Math.round(hwAt(r)), yy = gy - gh + r, src = r + lift;
+    R(cx - hw, yy, hw * 2, 1, 'rgba(58,34,16,0.96)');
+    if (src % 9 === 0) R(cx - hw, yy, hw * 2, 1, '#8a8fa8');
+    for (let x = -16; x <= 16; x += 8) if (Math.abs(x) < hw) R(cx + x - 1, yy, 2, 1, '#8a8fa8');
+  }
+  // факелы
+  [cx - 30, cx + 30].forEach((x, i) => {
+    const fl = Math.sin(tick * 11 + i * 3) + Math.sin(tick * 17 + i);
+    ctx.globalAlpha = 0.13; disc(ctx, x, gy - 28, 14, '#ffb347'); ctx.globalAlpha = 1;
+    R(x - 1, gy - 24, 3, 10, '#3a2a1a'); R(x - 2, gy - 31 - Math.round(fl), 5, 7 + Math.round(fl), '#ff7a1a'); R(x - 1, gy - 29, 3, 5, '#ffd23f');
+  });
+  // земля и дорожка
+  R(0, gy, W, H - gy, '#35264a'); R(0, gy, W, 5, '#2f8a52'); R(0, gy, W, 1, '#4fbf72');
+  for (let y = gy + 5; y < H; y += 8) { const w = 44 + (y - gy) * 0.8, o = ((y - gy) >> 3 & 1) ? 0 : 7; R(cx - w / 2, y, w, 7, '#4d3f6e'); for (let x = cx - w / 2 + o; x < cx + w / 2; x += 14) R(x, y, 1, 7, '#2d2040'); }
+  // коты
+  const list = Array.from(mp.players.values()).sort((a, b) => a.slot - b.slot);
+  list.forEach((q, i) => {
+    const home = cx + (i - (list.length - 1) / 2) * 38, from = home < cx ? -24 - (cx - home) : W + 24 + (home - cx);
+    const walk = clamp01((t - 0.1 - i * 0.08) / 1.3), go = clamp01((t - enterAt(i)) / 0.55);
+    let x = from + (home - from) * walk, y = gy + 12, s = 2, al = 1, fr = 2;
+    if (walk < 1) { fr = [0, 2, 1, 2][Math.floor(t * 12) % 4]; y -= Math.floor(t * 12) % 2; }
+    if (go > 0) { x = home + (cx - home) * go; y = gy + 12 - go * 12 - Math.sin(go * Math.PI) * 22; s = 2 - go; al = 1 - clamp01((go - 0.7) / 0.3); fr = go < 0.55 ? 3 : 4; }
+    if (al <= 0) return;
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(Math.round(x), Math.round(y)); ctx.scale(s / 2, s / 2);
+    drawCat(-12, -24, q.skin, 2, walk < 1 ? from > cx : home > cx, false, fr);
+    ctx.restore();
+    if (go === 0) smallText(q.nick, x, y - 34 - (i & 1) * 9, PCOL[q.slot]);
+  });
+  const ta = clamp01(t / 0.4);
+  ctx.globalAlpha = ta; drawText(M('castle'), cx, 16 + Math.round((1 - easeOutBack(ta)) * -30), 12, '#ffd23f', 'center');
+  drawText(M(mp.mode), cx, 36, 10, '#ffffff', 'center'); ctx.globalAlpha = 1;
+  const e = clamp01((t - enterAt(n) - 1.4) / 0.5);
+  if (e > 0) drawIris(cx, gy - 16, 320 * Math.pow(1 - e, 2));
+}
+
+if (NET && NET.onNet) NET.onNet(onNet);
+window.__gftNet = onNet;
+
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
@@ -3703,6 +4530,7 @@ requestAnimationFrame(frame);
 
 // кнопка «Назад» (Android): true — игра сама обработала нажатие
 window.__gftBack = () => {
+  if (modal || mp || state === 'mp' || state === 'mpfind') return mpBack();
   if (state === 'intro') { goMenu(); return true; }
   if (state === 'play') { act('pause'); return true; }
   if (state === 'paused') { act('resume'); return true; }
@@ -3715,7 +4543,7 @@ window.__gft = {
   get state() { return state; }, get player() { return player; }, get run() { return run; }, get S() { return S; },
   get chest() { return chest; }, get cam() { return cam; }, get lava() { return lavaY; }, get zones() { return zones; },
   get blocks() { return blocks; }, get wspikes() { return wspikes; }, get saws() { return saws; }, get heads() { return heads; }, get fireballs() { return fireballs; }, 
-  keys, layout, press, setKey, act, SKINS, RARITY, makeMusic, TRACKS, setPalette, bandPal, addSaw, addWSpike, saws, wspikes, blocks, get palIdx() { return palIdx; }
+  get mp() { return mp; }, get rooms() { return mpRooms; }, addBlock, keys, layout, press, setKey, act, SKINS, RARITY, makeMusic, TRACKS, setPalette, bandPal, addSaw, addWSpike, saws, wspikes, blocks, get palIdx() { return palIdx; }
 };
 })();
 </script>
