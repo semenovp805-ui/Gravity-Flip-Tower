@@ -199,9 +199,9 @@ const SKINS = [
   { name:'Лавовый',  r:3, c:{ O:'#ff4a1a', D:'#6a0e00', W:'#ffb02e', K:'#ffe14d', P:'#ffe14d', Y:'#ffd23f' },
     ov: ov({ 4:'.Y..Y.......', 5:'...Y..Y.Y...', 7:'..Y..Y......' }),
     fx:{ rate:.04, cols:['#ff4d00','#ffb02e','#ffe14d'], vy:-38, life:.5, size:2 }, glow:'#ff4a1a', ov2: ov({ 4:'.Y..Y.......', 5:'.Y..Y..Y....', 7:'...Y..Y.....' }) },
-  { name:'Кристалл', r:4, c:{ O:'#7ef0ff', D:'#35a8d6', W:'#ffffff', K:'#0b3b66', P:'#ffffff', C:'#d8fbff' },
+  { name:'Кристалл', r:4, c:{ O:'#b46bff', D:'#6a2fc0', W:'#f0dcff', K:'#ffffff', P:'#ff9ae8', C:'#ff9ae8' },
     ov: ov({ 0:'......CWC...', 4:'..C.W.C.....', 6:'...W..C.W...' }),
-    fx:{ rate:.04, cols:['#ffffff','#7ef0ff','#d8fbff'], vy:0, life:.55, size:1, spread:10 }, glow:'#7ef0ff', shine:'#ffffff', twinkle:{ n:3, cols:['#ffffff','#d8fbff'] } },
+    fx:{ rate:.04, cols:['#ffffff','#d9a8ff','#ff9ae8'], vy:0, life:.55, size:1, spread:10 }, glow:'#b46bff', shine:'#ffffff', twinkle:{ n:3, cols:['#ffffff','#ff9ae8'] } },
   { name:'Дракон',   r:4, c:{ O:'#3fd16a', D:'#1a7a3a', W:'#d8ffb0', K:'#ffd23f', P:'#ff6a1a', Y:'#ffd23f', H:'#ffffff' },
     ov: ov({ 0:'......Y..Y..', 3:'.......H.H..', 4:'.Y.Y.Y......', 5:'..Y.Y.Y.....' }),
     fx:{ rate:.05, cols:['#ff6a1a','#ffd23f','#3fd16a'], vy:-25, life:.4, size:1 }, glow:'#3fd16a', ov2: ov({ 0:'......Y..Y..', 3:'.......H.H..', 4:'..Y.Y.Y.....', 5:'.Y.Y.Y......' }) }
@@ -222,20 +222,33 @@ const ACC = {
   'Новогодний':{ head: [[5,0,7,1,'#ff3030'], [6,-1,5,1,'#d81414'], [8,-2,4,1,'#d81414'], [11,-1,2,2,'#ffffff']], body: [[6,4,5,1,'#e02020'], [5,5,2,2,'#e02020']] },
   'Костяной':  { head: [[10,-2,2,2,'#e0283a'], [10,-2,1,1,'#ff7a8a'], [9,0,1,1,'#3a8a3a']] },
   'Вампир':    { back: [[2,5,5,4,'#a00c34'], [1,7,2,3,'#6a0820']], head: [[5,2,1,3,'#c0103a'], [11,2,1,3,'#c0103a']], body: [[8,5,1,1,'#ffd23f']] },
-  'Космонавт': { back: [[2,4,3,4,'#8a94a8'], [2,5,1,1,'#ff3b4e']], head: [[8,-1,1,2,'#9aa6bd'], [7,-2,3,1,'#ff3b4e']] },
+  'Космонавт': { back: t => { const f = Math.floor(t * 12) % 2; return [[1,4,3,4,'#c9d0e0'], [1,5,3,1,'#ff3b4e'], [2,8,1,2+f,'#ffd23f'], [1,8,3,1,'#ff7a1a']]; },
+    head: [[6,-2,5,1,'#cfe6ff'], [5,-1,1,1,'#cfe6ff'], [11,-1,1,1,'#cfe6ff'], [4,0,1,3,'#cfe6ff'], [12,0,1,3,'#8fb8e8'], [5,3,1,1,'#cfe6ff'], [11,3,1,1,'#8fb8e8'], [6,-1,2,1,'#ffffff'], [5,0,1,1,'#ffffff']],
+    body: [[5,4,7,1,'#8a94a8'], [8,4,1,1,'#ff3b4e']] },
   'Огненный':  { head: [[5,-2,1,3,'#3a0a00'], [11,-2,1,3,'#3a0a00']], body: [[6,4,5,1,'#2a0a00'], [8,4,1,1,'#ffe14d']] },
-  'Ледяной':   { head: [[6,0,5,1,'#e8fbff'], [6,-2,1,2,'#bff3ff'], [8,-2,1,2,'#ffffff'], [10,-2,1,2,'#bff3ff']] },
+  'Ледяной':   { head: t => { const y = Math.round(Math.sin(t * 2) * 0.6) - 3; return [[8,y-1,1,5,'#ffffff'], [6,y+1,5,1,'#ffffff'], [7,y,1,1,'#8fe4ff'], [9,y,1,1,'#8fe4ff'], [7,y+2,1,1,'#8fe4ff'], [9,y+2,1,1,'#8fe4ff']]; },
+    body: [[6,4,1,2,'#e8fbff'], [8,4,1,3,'#ffffff'], [10,4,1,2,'#e8fbff']] },
   'Призрак':   { head: [[6,-2,5,1,'#ffe14d'], [5,-1,1,1,'#ffc41a'], [11,-1,1,1,'#ffc41a']] },
   'Золотой':   { body: [[6,4,5,1,'#fff27a'], [8,5,1,2,'#ff3b6e']] },
-  'Радужный':  { head: [[6,0,5,1,'#ff2bd6'], [7,-1,3,1,'#27f5c8'], [8,-2,1,1,'#ffd23f']] },
-  'Галактика': { head: [[6,-1,5,1,'#c9d0e0'], [5,0,1,3,'#ff6fe0'], [11,0,1,3,'#ff6fe0']] },
+  'Радужный':  { head: [[6,-4,5,1,'#ff3b4e'], [5,-3,1,1,'#ff3b4e'], [11,-3,1,1,'#ff3b4e'], [4,-2,1,2,'#ff3b4e'], [12,-2,1,2,'#ff3b4e'],
+    [6,-3,5,1,'#ffd23f'], [5,-2,1,2,'#ffd23f'], [11,-2,1,2,'#ffd23f'], [6,-2,5,1,'#3bb8ff'], [6,-1,1,1,'#3bb8ff'], [10,-1,1,1,'#3bb8ff'],
+    [3,0,3,1,'#ffffff'], [11,0,3,1,'#ffffff']] },
+  'Галактика': { head: t => {   // солнечная система: солнце и две планеты на орбите
+    const r = [[7,-4,3,3,'#ffb02e'], [8,-4,1,3,'#ffe14d'], [7,-3,3,1,'#ffe14d']], far = [], near = [];
+    for (const [sp, ph, rx, col] of [[2.4, 0, 6, '#3bb8ff'], [1.5, 2.6, 7, '#ff5a7a']]) {
+      const a = t * sp + ph, o = [Math.round(7.5 + Math.cos(a) * rx), Math.round(-3 + Math.sin(a) * 2), 2, 2, col];
+      (Math.sin(a) > 0 ? near : far).push(o);
+    }
+    return far.concat(r, near);
+  } },
   'Тигр':      { body: [[6,4,5,1,'#2fae54'], [7,5,3,1,'#2fae54'], [8,6,1,1,'#1f7a3a']] },
   'Лесной':    { head: [[5,0,7,1,'#e8403a'], [6,-1,5,1,'#e8403a'], [7,-2,3,1,'#e8403a'], [7,-1,1,1,'#ffffff'], [9,-2,1,1,'#ffffff'], [10,0,1,1,'#ffffff']] },
   'Пират':     { head: [[6,1,5,1,'#111111'], [9,2,1,1,'#111111'], [11,3,1,2,'#ffd23f']] },
   'Ниндзя':    { back: [[0,1,2,2,'#e0283a'], [2,3,1,1,'#ffd23f'], [3,4,1,1,'#dfe6f5'], [4,5,1,1,'#dfe6f5'], [5,6,1,1,'#dfe6f5']] },
   'Снеговик':  { head: [[5,0,7,1,'#3a4254'], [6,-2,5,2,'#5a6478'], [6,-1,5,1,'#2fae54']] },
   'Лавовый':   { head: [[6,0,5,1,'#3a2440'], [5,-2,1,2,'#3a2440'], [11,-2,1,2,'#3a2440'], [6,-1,1,1,'#3a2440'], [10,-1,1,1,'#3a2440'], [8,0,1,1,'#ffd23f']] },
-  'Кристалл':  { head: [[6,0,5,1,'#d8fbff'], [8,-2,1,2,'#ff6fe0'], [6,-1,1,1,'#ffffff'], [10,-1,1,1,'#ffffff']] },
+  'Кристалл':  { back: [[3,1,1,4,'#ff9ae8'], [2,2,1,3,'#d060d0'], [4,3,1,2,'#d060d0'], [1,4,1,2,'#8fffd8'], [5,2,1,3,'#8fffd8']],
+    head: [[8,-3,1,1,'#ffffff'], [7,-2,3,1,'#8fffd8'], [8,-1,1,1,'#2fc8a0']] },
   'Дракон':    { back: [[2,2,2,1,'#1a7a3a'], [1,3,5,1,'#1a7a3a'], [2,4,4,1,'#ffd23f'], [4,5,2,1,'#1a7a3a']] }
 };
 // порядок по редкости (стабильная сортировка); старые сохранения переносятся по именам
@@ -2777,14 +2790,16 @@ function drawFern(cx, by) {
   }
   px(cx - 6, by - 4, 2, 2, '#ff5aa0'); px(cx + 5, by - 7, 2, 2, '#ffd23f');
 }
-/* флаг чекпоинта: в каждом биоме свой (зима и джунгли — снеговик и тотем) */
+/* флаг чекпоинта: в каждом биоме свой */
 const FLAGS = {
   0: { base: '#5ff0b0', shade: '#2fb584' },
   1: { base: '#2fe0d0', shade: '#178a92' },
-  2: { base: '#5ff0b0', shade: '#2fb584' },
+  2: { base: '#ff6a1a', shade: '#b8260a' },
   3: { base: '#3b8bff', shade: '#1d4fb0' },
   4: { base: '#6fc83a', shade: '#3a7a1e' },
-  5: { base: '#ff7ab8', shade: '#ffffff' }
+  5: { base: '#ff7ab8', shade: '#ffffff' },
+  6: { base: '#bfefff', shade: '#4aa8d6' },
+  7: { base: '#e8403a', shade: '#8a1a1a' }
 };
 function drawZoneFlag(z, y, bp) {
   const fx = z.rx + 4, got = z.got, f = FLAGS[bp] || FLAGS[0];
@@ -2794,6 +2809,9 @@ function drawZoneFlag(z, y, bp) {
   else if (bp === 3) { px(fx, y - 28, 2, 28, '#e86a8a'); px(fx - 3, y - 12, 3, 2, '#e86a8a'); px(fx - 3, y - 16, 2, 4, '#e86a8a'); px(fx + 2, y - 7, 3, 2, '#e86a8a'); px(fx - 3, y - 2, 8, 2, '#e8d8c0'); }
   else if (bp === 4) { px(fx - 1, y - 28, 3, 28, '#6e4520'); px(fx, y - 28, 1, 28, '#8f6a38'); px(fx - 4, y - 2, 9, 2, '#3a6a1e'); px(fx + 2, y - 8, 3, 2, '#5fd13a'); }
   else if (bp === 5) { for (let i = 0; i < 28; i++) px(fx - 1, y - 1 - i, 3, 1, i % 6 < 3 ? '#ff3b6e' : '#ffffff'); }
+  else if (bp === 2) { px(fx - 1, y - 28, 3, 28, '#3a2430'); px(fx, y - 28, 1, 28, '#6a4450'); px(fx - 4, y - 3, 9, 3, '#3a2430'); px(fx - 2, y - 2, 2, 1, '#ff7a1a'); }
+  else if (bp === 6) { px(fx - 1, y - 28, 3, 28, '#8fd0f0'); px(fx - 1, y - 28, 1, 28, '#e8fbff'); px(fx - 4, y - 3, 9, 3, '#ffffff'); }
+  else if (bp === 7) { px(fx - 1, y - 28, 3, 28, '#c9a44a'); for (let i = 6; i < 28; i += 7) px(fx - 2, y - i, 5, 1, '#8a6a20'); px(fx + 2, y - 5, 3, 2, '#3fae3a'); }
   else { px(fx, y - 28, 1, 28, '#ddd'); }
   // полотнище
   const FL = bp === 4 ? 12 : 14;
@@ -2809,6 +2827,9 @@ function drawZoneFlag(z, y, bp) {
     else if (bp === 3) { px(x, top + hh - 2, 1, 1, got ? '#ffffff' : '#bbbbbb'); if (i === 6) px(x, top + 1, 1, 5, '#ffffff'); if (i >= 4 && i <= 8) px(x, top + (i === 4 || i === 8 ? 4 : 5), 1, 1, '#ffffff'); if (i === 5 || i === 7) px(x, top + 2, 1, 1, '#ffffff'); }
     else if (bp === 4) px(x, top + Math.floor(hh / 2), 1, 1, got ? '#d8ffb0' : '#bbbbbb');
     else if (bp === 5) { for (let j = 0; j < hh; j++) if (((i + j) >> 2) & 1) px(x, top + j, 1, 1, got ? '#ffffff' : '#bbbbbb'); }
+    else if (bp === 2) { const tip = Math.round((Math.sin(tick * 9 + i * 1.7) + 1)); px(x, top + hh - 3 - tip, 1, 3 + tip, got ? '#ffd23f' : '#999999'); }
+    else if (bp === 6) { if (i === 6) px(x, top + 2, 1, 5, '#ffffff'); if (i >= 4 && i <= 8) px(x, top + 4, 1, 1, '#ffffff'); if (i === 5 || i === 7) { px(x, top + 3, 1, 1, '#ffffff'); px(x, top + 5, 1, 1, '#ffffff'); } }
+    else if (bp === 7) { px(x, top + (i % 4 < 2 ? 3 : 4), 1, 2, got ? '#ffd23f' : '#aaaaaa'); }
     else if (Math.sin(tick * 7 - i * 0.62) > 0.35 && got) px(x, top, 1, hh, shade);
     if (bp !== 4 && bp !== 5) px(x, top + hh - 1, 1, 1, shade);
   }
@@ -2817,6 +2838,9 @@ function drawZoneFlag(z, y, bp) {
   else if (bp === 3) { px(fx - 1, y - 32, 4, 4, got ? '#ffffff' : '#b0b0b0'); px(fx, y - 31, 1, 1, got ? '#cfefff' : '#999999'); }
   else if (bp === 4) { px(fx - 3, y - 31, 7, 2, '#e8403a'); px(fx - 2, y - 32, 5, 1, '#e8403a'); px(fx - 1, y - 31, 1, 1, '#ffffff'); px(fx, y - 29, 1, 1, '#f0e6c8'); }
   else if (bp === 5) { px(fx - 3, y - 35, 7, 7, got ? '#ff5fa8' : '#9a9a9a'); px(fx - 2, y - 36, 5, 9, got ? '#ff5fa8' : '#9a9a9a'); px(fx - 1, y - 34, 3, 1, '#ffffff'); px(fx + 1, y - 33, 1, 3, '#ffffff'); px(fx - 1, y - 31, 2, 1, '#ffffff'); }
+  else if (bp === 2) { if (got) pxGlow(fx, y - 32, 11, '#ff8a20', 0.45); drawFlame(fx, y - 28, 1, fx); }
+  else if (bp === 6) { px(fx, y - 35, 1, 7, '#ffffff'); px(fx - 3, y - 32, 7, 1, '#ffffff'); px(fx - 2, y - 34, 1, 1, '#ffffff'); px(fx + 2, y - 34, 1, 1, '#ffffff'); px(fx - 2, y - 30, 1, 1, '#ffffff'); px(fx + 2, y - 30, 1, 1, '#ffffff'); }
+  else if (bp === 7) { px(fx - 2, y - 34, 5, 6, '#e8e0c8'); px(fx - 1, y - 32, 1, 2, '#2a1a10'); px(fx + 1, y - 32, 1, 2, '#2a1a10'); px(fx - 3, y - 36, 2, 3, '#3bb8ff'); px(fx + 2, y - 36, 2, 3, '#ffd23f'); }
   else px(fx - 1, y - 29, 3, 2, '#fff');
 }
 function drawZones() {
@@ -2836,7 +2860,7 @@ function drawZones() {
     const zb = z.k > 0 ? bandPal(z.y - 5) : 0;
     if (zb === WINTER) { drawSnowman(z.x0 + 20, y, z.got); drawFir(z.x1 - 20, y, z.got); }
     else if (zb === JUNGLE) { drawTotem(z.x0 + 22, y, z.got); drawFern(z.x1 - 18, y); }
-    else drawZoneFlag(z, y, zb);
+    drawZoneFlag(z, y, zb);
   }
 }
 
@@ -2855,14 +2879,14 @@ function drawLava() {
   ctx.globalAlpha = 0.8 + 0.2 * Math.sin(tick * 2.2); ctx.drawImage(heatStrip(), 0, y - 32); ctx.globalAlpha = 1;
   // тело лавы: слои цвета повторяют волну, стыки слоёв — растром, без обводки
   const LAYERS = [[0, '#ff8c24'], [4, '#fa6a1a'], [10, '#e8481a'], [19, '#c82c12'], [34, '#9c1a0c'], [60, '#741008']];
-  for (let x = 0; x < W; x += 2) {
-    const wv = Math.round(Math.sin(x * 0.075 + tick * 1.7) * 2.4 + Math.sin(x * 0.19 - tick * 2.6) * 1.3 + Math.sin(x * 0.033 + tick * 0.8) * 1.6);
+  for (let x = 0; x < W; x += 4) {
+    const wv = Math.round(Math.sin(x * 0.18 + tick * 3) * 2 + Math.sin(x * 0.07 - tick * 2) * 1.5);
     for (let i = 0; i < LAYERS.length; i++) {
       const [d, col] = LAYERS[i], deep = i < 3 ? wv : Math.round(wv * (i === 3 ? 0.6 : 0.3));
-      const y0 = y + d + deep;
+      const y0 = y - 2 + d + deep;
       if (y0 >= H) break;
-      ctx.fillStyle = col; ctx.fillRect(x, Math.max(0, y0), 2, H - Math.max(0, y0));
-      if (i) { ctx.fillRect(x + ((x >> 1) & 1), y0 - 1, 1, 1); if ((x >> 1) & 1) ctx.fillRect(x, y0 - 3, 1, 1); }
+      ctx.fillStyle = col; ctx.fillRect(x, Math.max(0, y0), 4, H - Math.max(0, y0));
+      if (i) { ctx.fillRect(x + 1, y0 - 1, 1, 1); ctx.fillRect(x + 3, y0 - 1, 1, 1); ctx.fillRect(x + 2, y0 - 3, 1, 1); }
     }
   }
   // раскалённые пятна медленно плывут и «дышат»
@@ -2957,7 +2981,7 @@ function drawCat(x, y, si, scale, fx, fy, frame) {
   const w = 12 * scale, k = scale;
   const main = ctx, CT = catTmpFor(k);
   ctx = CT.g; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, CT.c.width, CT.c.height); ctx.imageSmoothingEnabled = false;
-  ctx.save(); ctx.translate(2 * k, 2 * k);
+  ctx.save(); ctx.translate(5 * k, 5 * k);
   const alphaK = sk.alpha ? sk.alpha - 0.08 * Math.sin(tick * 4) : 1;
   ctx.save();
   // покадровая анимация частями: хвост-волна, дыхание головы, моргание, ухо
@@ -2969,7 +2993,7 @@ function drawCat(x, y, si, scale, fx, fy, frame) {
   const blink = ((t + ph * 2) % 3.3) < 0.13;
   const bodyDy = frame === 2 ? 1 : 0;
   const acc = ACC[sk.name] || {};
-  const wear = (list, dyA) => { if (list) for (const r of list) { ctx.fillStyle = r[4]; ctx.fillRect(r[0] * k, (r[1] + dyA) * k, r[2] * k, r[3] * k); } };
+  const wear = (list, dyA) => { if (list) for (const r of (typeof list === 'function' ? list(tick) : list)) { ctx.fillStyle = r[4]; ctx.fillRect(r[0] * k, (r[1] + dyA) * k, r[2] * k, r[3] * k); } };
   wear(acc.back, bodyDy);
   d(0, 5, 12, 7, 0, 5 + bodyDy); d(2, 4, 10, 1, 2, 4 + bodyDy); d(4, 0, 2, 4, 4, 0 + (bre && !run ? 1 : 0));
   const hy = (run ? bodyDy : bre);
@@ -2996,20 +3020,20 @@ function drawCat(x, y, si, scale, fx, fy, frame) {
     main.restore();
   }
   if (alphaK < 1) main.globalAlpha *= alphaK;
-  main.drawImage(CT.out, -2 * k, -2 * k);
+  main.drawImage(CT.out, -5 * k, -5 * k);
   main.restore();
 }
 const catTmps = {};
 function catTmpFor(k) {
   if (catTmps[k]) return catTmps[k];
-  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 16 * k; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return { c, g }; };
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 22 * k; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return { c, g }; };
   return (catTmps[k] = Object.assign(mk(), { e: mk(), r: mk(), out: null }, {}));
 }
 function catVolume(CT, k, fx, fy) {
   const T = CT.c, S2 = CT.e, R = CT.r, E = CT.g;
   // 1) мягкий градиент по телу: сверху светлее, снизу темнее
   E.save(); E.globalCompositeOperation = 'source-atop';
-  const gr = E.createLinearGradient(0, 2 * k, 0, 14 * k);
+  const gr = E.createLinearGradient(0, 5 * k, 0, 17 * k);
   gr.addColorStop(0, 'rgba(255,255,255,0.20)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)');
   E.fillStyle = gr; E.fillRect(0, 0, T.width, T.height); E.restore();
   // 2) готовый холст: контур + тело
