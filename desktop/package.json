@@ -1,6 +1,6 @@
 {
   "name": "gravity-flip-tower",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Gravity Flip Tower — пиксельный платформер",
   "author": "Gravity Tower",
   "main": "main.js",
